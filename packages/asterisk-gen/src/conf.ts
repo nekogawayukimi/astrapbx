@@ -29,7 +29,9 @@ export function generateVoicemail(snap: PbxSnapshot): string {
   return out.join('\n') + '\n';
 }
 
-export function mohDirectory(name: string) { return `/var/lib/asterisk/moh/astrapbx/${name}`; }
+export const DEFAULT_MOH_DIR = '/var/lib/asterisk/moh/astrapbx';
+export const DEFAULT_KEYS_DIR = '/etc/asterisk/keys';
+export function mohDirectory(name: string, base = DEFAULT_MOH_DIR) { return `${base.replace(/\/$/, '')}/${name}`; }
 
 export function generateMoh(snap: PbxSnapshot): string {
   const out = [HEADER];
@@ -38,7 +40,7 @@ export function generateMoh(snap: PbxSnapshot): string {
     if (m.mode === 'stream' && m.streamUrl) {
       out.push('mode = custom', `application = /usr/bin/ffmpeg -loglevel quiet -i ${esc(m.streamUrl).replace(/\s/g, '')} -ar 8000 -ac 1 -f s16le -`, 'format = slin');
     } else {
-      out.push('mode = files', `directory = ${mohDirectory(m.name)}`, `sort = ${m.sort === 'random' ? 'random' : 'alpha'}`);
+      out.push('mode = files', `directory = ${mohDirectory(m.name, snap.paths?.mohDir)}`, `sort = ${m.sort === 'random' ? 'random' : 'alpha'}`);
     }
     out.push('');
   }
@@ -47,7 +49,7 @@ export function generateMoh(snap: PbxSnapshot): string {
   for (const r of snap.inboundRoutes) if (r.rbtSoundId) rbtIds.add(r.rbtSoundId);
   for (const g of snap.ringGroups) if (g.rbtSoundId) rbtIds.add(g.rbtSoundId);
   for (const e of snap.extensions) if (e.rbtSoundId) rbtIds.add(e.rbtSoundId);
-  for (const id of rbtIds) out.push(`[${rbtClass(id)}]`, 'mode = files', `directory = ${mohDirectory(rbtClass(id))}`, '');
+  for (const id of rbtIds) out.push(`[${rbtClass(id)}]`, 'mode = files', `directory = ${mohDirectory(rbtClass(id), snap.paths?.mohDir)}`, '');
   return out.join('\n');
 }
 
@@ -55,9 +57,9 @@ export function generateMoh(snap: PbxSnapshot): string {
 export function mohFileLayout(snap: PbxSnapshot): Record<string, string[]> {
   const layout: Record<string, string[]> = {};
   const file = (id: number) => snap.sounds.find((s) => s.id === id)?.file;
-  for (const m of snap.mohClasses) if (m.mode === 'files') layout[mohDirectory(m.name)] = m.soundIds.map(file).filter(Boolean) as string[];
+  for (const m of snap.mohClasses) if (m.mode === 'files') layout[mohDirectory(m.name, snap.paths?.mohDir)] = m.soundIds.map(file).filter(Boolean) as string[];
   const rbt = [...snap.inboundRoutes, ...snap.ringGroups, ...snap.extensions].map((x) => x.rbtSoundId).filter(Boolean) as number[];
-  for (const id of new Set(rbt)) layout[mohDirectory(rbtClass(id))] = [file(id)].filter(Boolean) as string[];
+  for (const id of new Set(rbt)) layout[mohDirectory(rbtClass(id), snap.paths?.mohDir)] = [file(id)].filter(Boolean) as string[];
   return layout;
 }
 
@@ -93,11 +95,12 @@ export function generateConfbridge(snap: PbxSnapshot): string {
 export function generatePjsipTransports(snap: PbxSnapshot): string {
   const s = snap.settings.sip;
   const ext = s.externalIp ? [`external_media_address = ${s.externalIp}`, `external_signaling_address = ${s.externalIp}`, 'local_net = 10.0.0.0/8', 'local_net = 172.16.0.0/12', 'local_net = 192.168.0.0/16'] : [];
+  const keys = (snap.paths?.keysDir ?? DEFAULT_KEYS_DIR).replace(/\/$/, '');
   return [HEADER,
     '[transport-udp]', 'type = transport', 'protocol = udp', `bind = 0.0.0.0:${s.udpPort}`, ...ext, '',
     '[transport-tcp]', 'type = transport', 'protocol = tcp', `bind = 0.0.0.0:${s.udpPort}`, ...ext, '',
-    '[transport-tls]', 'type = transport', 'protocol = tls', `bind = 0.0.0.0:${s.tlsPort}`, 'cert_file = /etc/asterisk/keys/astrapbx.crt',
-    'priv_key_file = /etc/asterisk/keys/astrapbx.key', 'method = tlsv1_2', ...ext, '',
+    '[transport-tls]', 'type = transport', 'protocol = tls', `bind = 0.0.0.0:${s.tlsPort}`, `cert_file = ${keys}/astrapbx.crt`,
+    `priv_key_file = ${keys}/astrapbx.key`, 'method = tlsv1_2', ...ext, '',
     '[transport-wss]', 'type = transport', 'protocol = wss', 'bind = 0.0.0.0', '',
     '[global]', 'type = global', `user_agent = AstraPBX`, 'endpoint_identifier_order = ip,username,anonymous', ''].join('\n');
 }

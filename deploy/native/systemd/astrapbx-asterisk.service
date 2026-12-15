@@ -1,0 +1,19 @@
+[Unit]
+Description=AstraPBX : Asterisk (configuration dans @DIR@/asterisk/etc)
+After=network-online.target astrapbx-postgres.service
+Wants=network-online.target
+Requires=astrapbx-postgres.service
+PartOf=astrapbx.target
+
+[Service]
+Type=simple
+User=@USER@
+Group=@USER@
+Environment=ASTRAPBX_DIR=@DIR@
+ExecStart=@DIR@/src/deploy/native/run.sh asterisk
+LimitNOFILE=65536
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=astrapbx.target

@@ -1,0 +1,6 @@
+[Unit]
+Description=AstraPBX (installation native)
+Wants=astrapbx-postgres.service astrapbx-asterisk.service astrapbx-api.service
+
+[Install]
+WantedBy=multi-user.target

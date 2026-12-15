@@ -26,7 +26,12 @@ setup() {
 }
 sync() {
   local bans
-  bans="$(docker exec astrapbx-postgres psql -U astrapbx -d astrapbx -Atc "select ip from firewall_bans where expires_at is null or expires_at > now()" 2>/dev/null)" || return 0
+  local q="select ip from firewall_bans where expires_at is null or expires_at > now()"
+  if [[ "${DEPLOY_MODE:-docker}" == native ]]; then
+    bans="$(PGPASSWORD="$DB_PASSWORD" "${PG_BINDIR:-/usr/bin}/psql" -h 127.0.0.1 -p "$PG_PORT" -U astrapbx -d astrapbx -Atc "$q" 2>/dev/null)" || return 0
+  else
+    bans="$(docker exec astrapbx-postgres psql -U astrapbx -d astrapbx -Atc "$q" 2>/dev/null)" || return 0
+  fi
   for t in "${TOOLS[@]}"; do
     "$t" -w -N "$CHAIN-BANS" 2>/dev/null || true
     "$t" -w -F "$CHAIN-BANS"

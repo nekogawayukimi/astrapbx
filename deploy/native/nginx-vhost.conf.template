@@ -1,0 +1,70 @@
+# =============================================================================
+# AstraPBX : vhost nginx fourni par install.sh (mode natif). AstraPBX ne modifie jamais nginx.
+# Généré le @DATE@ pour @PUBLIC_HOST@ → console sur 127.0.0.1:@API_PORT@
+#
+# Pour l'activer (à faire par l'administrateur) :
+#   Debian/Ubuntu : sudo ln -s @VHOST@ /etc/nginx/sites-enabled/astrapbx.conf
+#   RHEL/Alma     : sudo ln -s @VHOST@ /etc/nginx/conf.d/astrapbx.conf
+#   puis          : sudo nginx -t && sudo systemctl reload nginx
+#
+# Certificat : @CERT@ (auto-signé par défaut). Avec Let's Encrypt, remplacez les deux
+# lignes ssl_certificate* par celles de certbot ; le bloc :80 sert déjà /.well-known/acme-challenge/.
+# Ce fichier est régénéré à chaque mise à jour : copiez-le ailleurs si vous le modifiez.
+# =============================================================================
+
+map $http_upgrade $astrapbx_connection_upgrade {
+  default upgrade;
+  ''      close;
+}
+
+upstream astrapbx_console {
+  server 127.0.0.1:@API_PORT@;
+  keepalive 16;
+}
+
+server {
+  listen 80;
+  listen [::]:80;
+  server_name @PUBLIC_HOST@;
+  location /.well-known/acme-challenge/ { root @DIR@/nginx/acme; }
+  location / { return 301 https://$host$request_uri; }
+}
+
+server {
+  listen 443 ssl;
+  listen [::]:443 ssl;
+  http2 on;
+  server_name @PUBLIC_HOST@;
+
+  ssl_certificate     @CERT@;
+  ssl_certificate_key @KEY@;
+  ssl_protocols TLSv1.2 TLSv1.3;
+  ssl_session_cache shared:astrapbx:10m;
+
+  # Imports de sons et de musiques d'attente, sauvegardes
+  client_max_body_size 60m;
+  access_log /var/log/nginx/astrapbx.access.log;
+  error_log  /var/log/nginx/astrapbx.error.log;
+
+  # Temps réel (Socket.IO)
+  location /live/ {
+    proxy_pass http://astrapbx_console;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $astrapbx_connection_upgrade;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_read_timeout 1h;
+  }
+
+  location / {
+    proxy_pass http://astrapbx_console;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_read_timeout 120s;
+  }
+}

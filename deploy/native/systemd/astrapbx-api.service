@@ -1,0 +1,18 @@
+[Unit]
+Description=AstraPBX : console web (API sur 127.0.0.1, publiée par votre nginx)
+After=network.target astrapbx-postgres.service astrapbx-asterisk.service
+Requires=astrapbx-postgres.service
+PartOf=astrapbx.target
+
+[Service]
+Type=simple
+User=@USER@
+Group=@USER@
+Environment=ASTRAPBX_DIR=@DIR@
+ExecStart=@DIR@/src/deploy/native/run.sh api
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=astrapbx.target

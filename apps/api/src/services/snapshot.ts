@@ -1,3 +1,5 @@
+import path from 'node:path';
+import { env } from '../env.js';
 import { forwardsSchema, settingsSchema, defaultFeatureCodes, type Destination } from '@astrapbx/shared';
 import type { PbxSnapshot } from '@astrapbx/asterisk-gen';
 import { prisma } from '../db.js';
@@ -53,6 +55,7 @@ export async function buildPbxSnapshot(): Promise<PbxSnapshot> {
   type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
   return {
     settings: settingsSchema.parse(raw.settings),
+    paths: { mohDir: path.resolve(env.MOH_DIR), keysDir: env.ASTERISK_KEYS_DIR },
     extensions: (raw.extensions as R[]).map((e) => ({
       id: e.id, number: e.number, name: e.name, callClass: e.callClass, callPin: e.callPin ?? null, cli: e.cli ?? null, cliHidden: e.cliHidden,
       dnd: rt.get(e.id)?.dnd ?? false, callWaiting: e.callWaiting, recording: e.recording, forwards: forwardsSchema.parse(rt.get(e.id)?.forwards ?? {}),

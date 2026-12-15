@@ -36,7 +36,7 @@ Le cahier des charges laissait certains points ouverts. Voici les choix faits, p
 | Ports occupés | Remplacés automatiquement par les suivants libres (HTTPS 8443, SIP 5160…), sauf s'ils ont été demandés explicitement |
 | Asterisk existant | Cohabitation par défaut. Arrêt seulement avec `--existing-asterisk=stop`, mémorisé et annulé par la désinstallation |
 | Pare-feu | Une chaîne `ASTRAPBX` dédiée ; aucune règle existante n'est modifiée ni supprimée. L'ouverture des ports reste à l'administrateur, sauf `--open-ports` |
-| Installation sans Docker | Non prise en charge en v1 (le diagnostic l'indique) |
+| Installation sans Docker | `--mode native` (demande d'Idriss, 15/12/2026) : PostgreSQL dédié dans /opt/astrapbx, Asterisk compilé dans /opt/astrapbx/asterisk/opt et lancé avec `-C`, services systemd sous l'utilisateur `astrapbx`. nginx et MySQL/MariaDB ne sont jamais touchés : vhost fourni, base propre. Le mode est mémorisé (DEPLOY_MODE) ; passer d'un mode à l'autre demande de désinstaller d'abord |
 
 ## Fonctions reportées
 

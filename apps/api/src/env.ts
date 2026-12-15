@@ -23,6 +23,8 @@ const schema = z.object({
   SPOOL_DIR: z.string().default('./data/spool'),
   SOUNDS_DIR: z.string().default('./data/sounds'),
   MOH_DIR: z.string().default('./data/moh'),
+  /** Dossier des certificats TLS tel que vu par Asterisk */
+  ASTERISK_KEYS_DIR: z.string().default('/etc/asterisk/keys'),
   DATA_DIR: z.string().default('./data'),
   FCM_CREDENTIALS: z.string().optional(),
   WEB_DIST: z.string().optional(),

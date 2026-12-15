@@ -3,6 +3,8 @@ import type { Destination, Forwards, Settings } from '@astrapbx/shared';
 /** Instantané complet de la configuration métier, entrée unique du générateur. */
 export interface PbxSnapshot {
   settings: Settings;
+  /** Chemins vus par Asterisk (diffèrent entre Docker et l'installation native) */
+  paths?: { mohDir?: string; keysDir?: string };
   extensions: SnapExtension[];
   trunks: SnapTrunk[];
   dids: { id: number; number: string; trunkId: number; inboundRouteId: number | null }[];
