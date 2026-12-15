@@ -1,0 +1,15 @@
+import os from 'node:os';
+import path from 'node:path';
+import fs from 'node:fs';
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'astrapbx-test-'));
+process.env.NODE_ENV = 'test';
+process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? 'postgresql://astrapbx:astrapbx@localhost:5432/astrapbx_test';
+process.env.ASTERISK_MODE = 'off';
+process.env.SECRET_KEY = 'a'.repeat(64);
+process.env.PUBLIC_URL = 'https://pbx.test.local';
+for (const d of ['etc', 'spool', 'sounds', 'moh', 'data']) fs.mkdirSync(path.join(dir, d), { recursive: true });
+process.env.ASTERISK_CONF_DIR = path.join(dir, 'etc');
+process.env.SPOOL_DIR = path.join(dir, 'spool');
+process.env.SOUNDS_DIR = path.join(dir, 'sounds');
+process.env.MOH_DIR = path.join(dir, 'moh');
+process.env.DATA_DIR = path.join(dir, 'data');

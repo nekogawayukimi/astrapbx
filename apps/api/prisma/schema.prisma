@@ -1,0 +1,610 @@
+// Schéma AstraPBX : tables métier de la console + tables realtime Asterisk (PJSIP, CDR, CEL).
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ---------------------------------------------------------------- Console
+
+model Role {
+  id          Int     @id @default(autoincrement())
+  key         String  @unique
+  name        String
+  permissions Json
+  builtin     Boolean @default(false)
+  users       User[]
+
+  @@map("roles")
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  email        String    @unique
+  name         String
+  passwordHash String    @map("hash_mdp")
+  totpSecret   String?   @map("totp_secret")
+  totpEnabled  Boolean   @default(false) @map("totp_enabled")
+  roleId       Int       @map("role_id")
+  role         Role      @relation(fields: [roleId], references: [id])
+  active       Boolean   @default(true) @map("actif")
+  extensionId  Int?      @unique @map("extension_id")
+  extension    Extension? @relation(fields: [extensionId], references: [id], onDelete: SetNull)
+  departments  UserDepartment[]
+  sessions     Session[]
+  lastLoginAt  DateTime? @map("last_login_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  @@map("users")
+}
+
+model UserDepartment {
+  userId       Int        @map("user_id")
+  departmentId Int        @map("department_id")
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  department   Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+
+  @@id([userId, departmentId])
+  @@map("user_departments")
+}
+
+model Session {
+  id         String   @id
+  userId     Int      @map("user_id")
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  totpOk     Boolean  @default(false) @map("totp_ok")
+  ip         String?
+  userAgent  String?  @map("user_agent")
+  lastSeenAt DateTime @default(now()) @map("last_seen_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@map("sessions")
+}
+
+model Department {
+  id         Int              @id @default(autoincrement())
+  name       String           @unique
+  extensions Extension[]
+  queues     Queue[]
+  users      UserDepartment[]
+
+  @@map("departments")
+}
+
+model Extension {
+  id               Int         @id @default(autoincrement())
+  number           String      @unique @map("numero")
+  name             String      @map("nom")
+  email            String?
+  departmentId     Int?        @map("department_id")
+  department       Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  cli              String?
+  cliHidden        Boolean     @default(false) @map("cli_masque")
+  callClass        String      @default("national") @map("classe_appel")
+  callPin          String?     @map("pin_appel")
+  codecs           String[]    @default(["opus", "g722", "alaw"])
+  transport        String      @default("tls")
+  srtp             Boolean     @default(true)
+  maxContacts      Int         @default(5) @map("max_contacts")
+  sipSecretEnc     String      @map("secret_sip_chiffre")
+  dnd              Boolean     @default(false)
+  callWaiting      Boolean     @default(true) @map("attente_appel")
+  ringAllDevices   Boolean     @default(true) @map("sonner_tous")
+  recording        String      @default("on_demand") @map("enregistrement")
+  forwards         Json        @default("{}") @map("renvois")
+  voicemailEnabled Boolean     @default(true) @map("messagerie_active")
+  mohClassId       Int?        @map("moh_id")
+  rbtSoundId       Int?        @map("rbt_id")
+  pickupGroup      Int?        @map("groupe_interception")
+  queueLoggedIn    Boolean     @default(false) @map("connecte_files")
+  devices          Device[]
+  voicemailBox     VoicemailBox?
+  user             User?
+  queueMembers     QueueMember[]
+  ringGroupMembers RingGroupMember[]
+  createdAt        DateTime    @default(now()) @map("created_at")
+  updatedAt        DateTime    @updatedAt @map("updated_at")
+
+  @@map("extensions")
+}
+
+model Device {
+  id           Int       @id @default(autoincrement())
+  publicId     String    @unique @map("public_id")
+  extensionId  Int       @map("extension_id")
+  extension    Extension @relation(fields: [extensionId], references: [id], onDelete: Cascade)
+  type         String    @default("mobile") // fixe, softphone, mobile
+  label        String?
+  endpointId   String    @unique @map("endpoint_id")
+  sipSecretEnc String    @map("secret_sip_chiffre")
+  tokenHash    String?   @unique @map("jeton_hash")
+  fcmToken     String?   @map("fcm_token")
+  platform     String?
+  model        String?   @map("modele")
+  osVersion    String?   @map("os_version")
+  appVersion   String?   @map("app_version")
+  lastSeenAt   DateTime? @map("last_seen")
+  revokedAt    DateTime? @map("revoque_le")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  tokens       ProvisioningToken[]
+
+  @@map("devices")
+}
+
+model ProvisioningToken {
+  id        Int       @id @default(autoincrement())
+  deviceId  Int       @map("device_id")
+  device    Device    @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique @map("jeton_hash")
+  expiresAt DateTime  @map("expire_le")
+  usedAt    DateTime? @map("utilise_le")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@map("provisioning_tokens")
+}
+
+model PushCall {
+  id          String    @id // identifiant de canal Asterisk (callId du contrat)
+  extensionId Int       @map("extension_id")
+  caller      String?
+  callerName  String?   @map("caller_name")
+  status      String    @default("ringing") // ringing, declined, answered, cancelled
+  reason      String?
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@map("push_calls")
+}
+
+model Trunk {
+  id           Int      @id @default(autoincrement())
+  name         String   @unique @map("nom")
+  endpoint     String   @unique
+  provider     String?
+  type         String   // registration, ip
+  host         String   @map("hote")
+  port         Int      @default(5060)
+  transport    String   @default("udp")
+  username     String?
+  passwordEnc  String?  @map("mdp_chiffre")
+  fromUser     String?  @map("from_user")
+  fromDomain   String?  @map("from_domain")
+  codecs       String[] @default(["alaw", "ulaw"])
+  maxCalls     Int      @default(30) @map("max_appels")
+  numberFormat String   @default("national") @map("format_numero")
+  dtmf         String   @default("rfc4733")
+  backupTrunkId Int?    @map("backup_trunk_id")
+  enabled      Boolean  @default(true)
+  dids         Did[]
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@map("trunks")
+}
+
+model Did {
+  id             Int           @id @default(autoincrement())
+  number         String        @unique @map("numero_e164")
+  label          String?
+  trunkId        Int           @map("trunk_id")
+  trunk          Trunk         @relation(fields: [trunkId], references: [id], onDelete: Cascade)
+  inboundRouteId Int?          @map("inbound_route_id")
+  inboundRoute   InboundRoute? @relation(fields: [inboundRouteId], references: [id], onDelete: SetNull)
+
+  @@map("dids")
+}
+
+model InboundRoute {
+  id                     Int      @id @default(autoincrement())
+  name                   String   @map("nom")
+  callerPattern          String?  @map("motif_appelant")
+  calendarId             Int?     @map("calendrier_id")
+  calendar               TimeCalendar? @relation(fields: [calendarId], references: [id], onDelete: SetNull)
+  destOpen               Json     @map("dest_ouvert")
+  destClosed             Json?    @map("dest_ferme")
+  destHoliday            Json?    @map("dest_ferie")
+  callerNamePrefix       String?  @map("prefixe_nom")
+  rbtSoundId             Int?     @map("rbt_id")
+  mohClassId             Int?     @map("moh_id")
+  rejectAnonymous        Boolean  @default(false) @map("rejet_masques")
+  blacklist              String[] @default([])
+  whitelist              String[] @default([])
+  recordingNoticeSoundId Int?     @map("annonce_enregistrement_id")
+  priority               Int      @default(100)
+  dids                   Did[]
+
+  @@map("inbound_routes")
+}
+
+model OutboundRoute {
+  id        Int      @id @default(autoincrement())
+  name      String   @map("nom")
+  patterns  Json     @map("motifs")
+  callClass String   @default("national") @map("classe_appel")
+  priority  Int      @default(100) @map("priorite")
+  trunkIds  Int[]    @map("trunks")
+  emergency Boolean  @default(false) @map("urgence")
+
+  @@map("outbound_routes")
+}
+
+model TimeCalendar {
+  id                Int     @id @default(autoincrement())
+  name              String  @unique @map("nom")
+  slots             Json    @default("[]") @map("creneaux")
+  useFrenchHolidays Boolean @default(true) @map("feries_fr")
+  closures          Json    @default("[]") @map("fermetures")
+  force             String  @default("none") @map("forcage")
+  routes            InboundRoute[]
+
+  @@map("time_calendars")
+}
+
+model IvrMenu {
+  id                  Int     @id @default(autoincrement())
+  name                String  @map("nom")
+  number              String? @unique @map("numero")
+  announcementSoundId Int?    @map("annonce_id")
+  announcementText    String? @map("annonce_texte")
+  timeoutSec          Int     @default(5) @map("timeout")
+  repeats             Int     @default(2) @map("repetitions")
+  directDial          Boolean @default(false) @map("saisie_directe")
+  parentId            Int?    @map("parent_id")
+  options             IvrOption[]
+
+  @@map("ivr_menus")
+}
+
+model IvrOption {
+  id          Int     @id @default(autoincrement())
+  menuId      Int     @map("menu_id")
+  menu        IvrMenu @relation(fields: [menuId], references: [id], onDelete: Cascade)
+  key         String  @map("touche")
+  destination Json
+
+  @@unique([menuId, key])
+  @@map("ivr_options")
+}
+
+model Queue {
+  id                 Int     @id @default(autoincrement())
+  name               String  @unique @map("nom")
+  number             String  @unique @map("numero")
+  strategy           String  @default("rrmemory") @map("strategie")
+  maxWaitSec         Int     @default(300) @map("attente_max")
+  overflow           Json?   @map("debordement")
+  announcePosition   Boolean @default(true) @map("annonce_position")
+  announceHoldtime   Boolean @default(true) @map("annonce_attente")
+  callbackOffer      Boolean @default(false) @map("rappel_propose")
+  mohClassId         Int?    @map("moh_id")
+  wrapupSec          Int     @default(10) @map("wrapup")
+  serviceLevelSec    Int     @default(20) @map("niveau_service_s")
+  serviceLevelTarget Int     @default(80) @map("niveau_service_cible")
+  departmentId       Int?    @map("department_id")
+  department         Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  members            QueueMember[]
+
+  @@map("queues")
+}
+
+model QueueMember {
+  queueId     Int       @map("queue_id")
+  extensionId Int       @map("extension_id")
+  queue       Queue     @relation(fields: [queueId], references: [id], onDelete: Cascade)
+  extension   Extension @relation(fields: [extensionId], references: [id], onDelete: Cascade)
+  penalty     Int       @default(0) @map("penalite")
+  dynamic     Boolean   @default(false) @map("dynamique")
+
+  @@id([queueId, extensionId])
+  @@map("queue_members")
+}
+
+model RingGroup {
+  id              Int     @id @default(autoincrement())
+  name            String  @unique @map("nom")
+  number          String  @unique @map("numero")
+  mode            String  @default("simultaneous")
+  memberRingSec   Int     @default(20) @map("duree_membre")
+  totalRingSec    Int     @default(60) @map("duree")
+  noAnswer        Json?   @map("dest_non_reponse")
+  pickupGroup     Int?    @map("groupe_interception")
+  confirmExternal Boolean @default(true) @map("confirmation_externe")
+  rbtSoundId      Int?    @map("rbt_id")
+  members         RingGroupMember[]
+
+  @@map("ring_groups")
+}
+
+model RingGroupMember {
+  id          Int        @id @default(autoincrement())
+  ringGroupId Int        @map("ring_group_id")
+  ringGroup   RingGroup  @relation(fields: [ringGroupId], references: [id], onDelete: Cascade)
+  extensionId Int?       @map("extension_id")
+  extension   Extension? @relation(fields: [extensionId], references: [id], onDelete: Cascade)
+  external    String?    @map("externe")
+  position    Int        @default(0)
+
+  @@map("ring_group_members")
+}
+
+model VoicemailBox {
+  id               Int        @id @default(autoincrement())
+  mailbox          String     @unique @map("boite")
+  name             String     @map("nom")
+  extensionId      Int?       @unique @map("extension_id")
+  extension        Extension? @relation(fields: [extensionId], references: [id], onDelete: Cascade)
+  pinEnc           String     @map("pin_chiffre")
+  email            String?
+  attachAudio      Boolean    @default(true) @map("piece_jointe")
+  deleteAfterEmail Boolean    @default(false) @map("suppr_apres_envoi")
+  transcription    Boolean    @default(false)
+  maxMessages      Int        @default(100) @map("quota_messages")
+  maxMessageSec    Int        @default(180) @map("duree_max")
+  purgeDays        Int        @default(90) @map("purge_jours")
+  shared           Boolean    @default(false) @map("partagee")
+
+  @@map("voicemail_boxes")
+}
+
+model Sound {
+  id        Int      @id @default(autoincrement())
+  name      String   @map("nom")
+  file      String   @unique @map("fichier")
+  language  String   @default("fr") @map("langue")
+  type      String   @default("announcement") // announcement, moh, rbt
+  durationSec Float? @map("duree")
+  source    String   @default("upload") // upload, tts, phone
+  ttsText   String?  @map("texte_tts")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("sounds")
+}
+
+model MohClass {
+  id        Int     @id @default(autoincrement())
+  name      String  @unique @map("nom")
+  mode      String  @default("files")
+  sort      String  @default("alpha") @map("ordre")
+  streamUrl String? @map("url_flux")
+  soundIds  Int[]   @map("sons")
+  usage     String  @default("hold")
+
+  @@map("moh_classes")
+}
+
+model ConferenceRoom {
+  id         Int     @id @default(autoincrement())
+  number     String  @unique @map("numero")
+  name       String  @map("nom")
+  pin        String?
+  adminPin   String? @map("pin_admin")
+  maxMembers Int     @default(20) @map("max_participants")
+
+  @@map("conference_rooms")
+}
+
+model FeatureCode {
+  key     String  @id @map("fonction")
+  code    String
+  label   String
+  enabled Boolean @default(true) @map("actif")
+
+  @@map("feature_codes")
+}
+
+model Setting {
+  key   String @id
+  value Json
+
+  @@map("settings")
+}
+
+model ConfigVersion {
+  id        Int       @id @default(autoincrement())
+  authorId  Int?      @map("auteur_id")
+  createdAt DateTime  @default(now()) @map("date")
+  snapshot  Json
+  files     Json
+  diff      Json
+  status    String    @default("applied") // applied, rolled_back, failed
+  comment   String?
+  appliedAt DateTime? @map("applied_at")
+
+  @@map("config_versions")
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int?     @map("user_id")
+  userName  String?  @map("user_name")
+  action    String
+  object    String   @map("objet")
+  objectId  String?  @map("objet_id")
+  before    Json?    @map("avant")
+  after     Json?    @map("apres")
+  ip        String?
+  createdAt DateTime @default(now()) @map("date")
+
+  @@index([object, objectId])
+  @@index([createdAt])
+  @@map("audit_log")
+}
+
+model FirewallBan {
+  ip        String   @id
+  reason    String
+  failures  Int      @default(0)
+  bannedAt  DateTime @default(now()) @map("banned_at")
+  expiresAt DateTime? @map("expires_at")
+
+  @@map("firewall_bans")
+}
+
+// ---------------------------------------------------------------- Asterisk realtime (schéma officiel, colonnes utiles)
+
+model PsEndpoint {
+  id                          String  @id @db.VarChar(255)
+  transport                   String? @db.VarChar(40)
+  aors                        String? @db.VarChar(2048)
+  auth                        String? @db.VarChar(255)
+  context                     String? @db.VarChar(40)
+  disallow                    String? @db.VarChar(200)
+  allow                       String? @db.VarChar(200)
+  direct_media                String? @db.VarChar(10)
+  outbound_auth               String? @db.VarChar(255)
+  rtp_symmetric               String? @db.VarChar(10)
+  force_rport                 String? @db.VarChar(10)
+  rewrite_contact             String? @db.VarChar(10)
+  ice_support                 String? @db.VarChar(10)
+  media_encryption            String? @db.VarChar(10)
+  media_encryption_optimistic String? @db.VarChar(10)
+  dtmf_mode                   String? @db.VarChar(20)
+  callerid                    String? @db.VarChar(40)
+  mailboxes                   String? @db.VarChar(40)
+  set_var                     String? @db.Text
+  moh_suggest                 String? @db.VarChar(40)
+  named_call_group            String? @db.VarChar(40)
+  named_pickup_group          String? @db.VarChar(40)
+  device_state_busy_at        Int?
+  allow_transfer              String? @db.VarChar(10)
+  from_user                   String? @db.VarChar(40)
+  from_domain                 String? @db.VarChar(40)
+  send_pai                    String? @db.VarChar(10)
+  trust_id_inbound            String? @db.VarChar(10)
+  language                    String? @db.VarChar(40)
+  webrtc                      String? @db.VarChar(10)
+  timers                      String? @db.VarChar(10)
+  rel100                      String? @map("100rel") @db.VarChar(10)
+
+  @@map("ps_endpoints")
+}
+
+model PsAuth {
+  id        String  @id @db.VarChar(255)
+  auth_type String? @db.VarChar(20)
+  password  String? @db.VarChar(80)
+  username  String? @db.VarChar(255)
+  realm     String? @db.VarChar(255)
+  md5_cred  String? @db.VarChar(40)
+
+  @@map("ps_auths")
+}
+
+model PsAor {
+  id                 String  @id @db.VarChar(255)
+  contact            String? @db.VarChar(255)
+  max_contacts       Int?
+  remove_existing    String? @db.VarChar(10)
+  remove_unavailable String? @db.VarChar(10)
+  qualify_frequency  Int?
+  minimum_expiration Int?
+  default_expiration Int?
+  maximum_expiration Int?
+  mailboxes          String? @db.VarChar(80)
+  support_path       String? @db.VarChar(10)
+
+  @@map("ps_aors")
+}
+
+model PsRegistration {
+  id                       String  @id @db.VarChar(255)
+  transport                String? @db.VarChar(40)
+  outbound_auth            String? @db.VarChar(255)
+  server_uri               String? @db.VarChar(255)
+  client_uri               String? @db.VarChar(255)
+  contact_user             String? @db.VarChar(40)
+  retry_interval           Int?
+  forbidden_retry_interval Int?
+  fatal_retry_interval     Int?
+  expiration               Int?
+  line                     String? @db.VarChar(10)
+  endpoint                 String? @db.VarChar(255)
+
+  @@map("ps_registrations")
+}
+
+model PsEndpointIdIp {
+  id       String  @id @db.VarChar(255)
+  endpoint String? @db.VarChar(255)
+  match    String? @db.VarChar(80)
+
+  @@map("ps_endpoint_id_ips")
+}
+
+model PsContact {
+  id                   String  @id @db.VarChar(255)
+  uri                  String? @db.VarChar(511)
+  expiration_time      BigInt?
+  qualify_frequency    Int?
+  outbound_proxy       String? @db.VarChar(40)
+  path                 String? @db.Text
+  user_agent           String? @db.VarChar(255)
+  qualify_timeout      Float?
+  reg_server           String? @db.VarChar(255)
+  authenticate_qualify String? @db.VarChar(10)
+  via_addr             String? @db.VarChar(40)
+  via_port             Int?
+  call_id              String? @db.VarChar(255)
+  endpoint             String? @db.VarChar(255)
+  prune_on_boot        String? @db.VarChar(10)
+
+  @@map("ps_contacts")
+}
+
+/// Table CDR standard d'Asterisk (cdr_pgsql)
+model Cdr {
+  id          BigInt   @id @default(autoincrement())
+  calldate    DateTime @default(now()) @db.Timestamptz(6)
+  clid        String   @default("") @db.VarChar(80)
+  src         String   @default("") @db.VarChar(80)
+  dst         String   @default("") @db.VarChar(80)
+  dcontext    String   @default("") @db.VarChar(80)
+  channel     String   @default("") @db.VarChar(80)
+  dstchannel  String   @default("") @db.VarChar(80)
+  lastapp     String   @default("") @db.VarChar(80)
+  lastdata    String   @default("") @db.VarChar(80)
+  duration    Int      @default(0)
+  billsec     Int      @default(0)
+  disposition String   @default("") @db.VarChar(45)
+  amaflags    Int      @default(0)
+  accountcode String   @default("") @db.VarChar(20)
+  uniqueid    String   @default("") @db.VarChar(150)
+  linkedid    String   @default("") @db.VarChar(150)
+  userfield   String   @default("") @db.VarChar(255)
+  peeraccount String   @default("") @db.VarChar(20)
+  sequence    Int      @default(0)
+
+  @@index([calldate])
+  @@index([src])
+  @@index([dst])
+  @@index([linkedid])
+  @@map("cdr")
+}
+
+/// Table CEL standard d'Asterisk (cel_pgsql) : chronologie détaillée des appels
+model Cel {
+  id          BigInt   @id @default(autoincrement())
+  eventtype   String   @db.VarChar(30)
+  eventtime   DateTime @db.Timestamptz(6)
+  cid_name    String   @default("") @db.VarChar(80)
+  cid_num     String   @default("") @db.VarChar(80)
+  cid_ani     String   @default("") @db.VarChar(80)
+  cid_rdnis   String   @default("") @db.VarChar(80)
+  cid_dnid    String   @default("") @db.VarChar(80)
+  exten       String   @default("") @db.VarChar(80)
+  context     String   @default("") @db.VarChar(80)
+  channame    String   @default("") @db.VarChar(80)
+  appname     String   @default("") @db.VarChar(80)
+  appdata     String   @default("") @db.VarChar(512)
+  amaflags    Int      @default(0)
+  accountcode String   @default("") @db.VarChar(20)
+  uniqueid    String   @default("") @db.VarChar(150)
+  linkedid    String   @default("") @db.VarChar(150)
+  peer        String   @default("") @db.VarChar(80)
+  userdeftype String   @default("") @db.VarChar(255)
+  extra       String   @default("") @db.VarChar(512)
+
+  @@index([linkedid])
+  @@map("cel")
+}

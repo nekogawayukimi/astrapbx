@@ -1,0 +1,16 @@
+{
+  "name": "astrapbx",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "pnpm -r --parallel --filter ./apps/* dev",
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck",
+    "db:push": "pnpm --filter @astrapbx/api db:push",
+    "db:seed": "pnpm --filter @astrapbx/api db:seed"
+  }
+}
