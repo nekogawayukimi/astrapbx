@@ -29,6 +29,10 @@ const schema = z.object({
   TTS_COMMAND: z.string().optional(),
   LOG_LEVEL: z.string().default('info'),
   INSTALL_DIR: z.string().default('/opt/astrapbx'),
+  /** Valeurs choisies par install.sh, utilisées tant que les réglages n'ont pas été modifiés dans la console */
+  PUBLIC_HOST: z.string().optional(),
+  SIP_PORT: z.coerce.number().int().optional(), SIP_TLS_PORT: z.coerce.number().int().optional(),
+  RTP_START: z.coerce.number().int().optional(), RTP_END: z.coerce.number().int().optional(),
 });
 
 export type Env = z.infer<typeof schema>;

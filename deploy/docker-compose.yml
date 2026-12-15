@@ -1,0 +1,134 @@
+# AstraPBX : déploiement Docker non destructif.
+# Tout est isolé : projet « astrapbx », réseau dédié, données sous ${ASTRAPBX_DIR}, ports choisis par install.sh (fichier .env).
+name: astrapbx
+
+networks:
+  astrapbx:
+    name: astrapbx
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.name: astrapbx0
+    ipam:
+      config:
+        - subnet: ${ASTRAPBX_SUBNET}
+          gateway: ${ASTRAPBX_GATEWAY}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: astrapbx-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: astrapbx
+      POSTGRES_USER: astrapbx
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - ${ASTRAPBX_DIR}/data/postgres:/var/lib/postgresql/data
+    networks: [astrapbx]
+    # Publié sur la boucle locale uniquement, pour Asterisk (réseau hôte)
+    ports:
+      - "127.0.0.1:${PG_PORT}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U astrapbx -d astrapbx"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  asterisk:
+    build:
+      context: ${ASTRAPBX_SRC}/deploy/asterisk
+      args:
+        ASTERISK_VERSION: ${ASTERISK_VERSION}
+    image: astrapbx/asterisk:${ASTRAPBX_VERSION}
+    container_name: astrapbx-asterisk
+    restart: unless-stopped
+    # Réseau hôte : SIP et RTP sans NAT Docker (la plage RTP est large)
+    network_mode: host
+    environment:
+      TZ: ${TZ}
+      DB_HOST: 127.0.0.1
+      DB_PORT: ${PG_PORT}
+      DB_NAME: astrapbx
+      DB_USER: astrapbx
+      DB_PASSWORD: ${DB_PASSWORD}
+      AMI_PORT: ${AMI_PORT}
+      AMI_BIND: ${ASTRAPBX_GATEWAY}
+      AMI_SECRET: ${AMI_SECRET}
+      ARI_PORT: ${ARI_PORT}
+      ARI_PASSWORD: ${ARI_PASSWORD}
+      HTTP_BIND: ${ASTRAPBX_GATEWAY}
+      ASTRAPBX_SUBNET: ${ASTRAPBX_SUBNET}
+      SMTP_HOST: ${SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT}
+      SMTP_USER: ${SMTP_USER}
+      SMTP_PASSWORD: ${SMTP_PASSWORD}
+      SMTP_FROM: ${SMTP_FROM}
+    volumes:
+      - ${ASTRAPBX_DIR}/asterisk/etc:/etc/asterisk
+      - ${ASTRAPBX_DIR}/asterisk/lib:/var/lib/asterisk/astdb-data
+      - ${ASTRAPBX_DIR}/asterisk/sounds:/var/lib/asterisk/sounds/astrapbx
+      - ${ASTRAPBX_DIR}/asterisk/moh:/var/lib/asterisk/moh/astrapbx
+      - ${ASTRAPBX_DIR}/asterisk/spool:/var/spool/asterisk
+      - ${ASTRAPBX_DIR}/logs/asterisk:/var/log/asterisk
+      - ${ASTRAPBX_DIR}/certs:/certs:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    build:
+      context: ${ASTRAPBX_SRC}
+      dockerfile: deploy/api/Dockerfile
+    image: astrapbx/console:${ASTRAPBX_VERSION}
+    container_name: astrapbx-api
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ}
+      DATABASE_URL: postgresql://astrapbx:${DB_PASSWORD}@postgres:5432/astrapbx
+      SECRET_KEY: ${SECRET_KEY}
+      PUBLIC_URL: ${PUBLIC_URL}
+      PUBLIC_HOST: ${PUBLIC_HOST}
+      SIP_PORT: ${SIP_PORT}
+      SIP_TLS_PORT: ${SIP_TLS_PORT}
+      RTP_START: ${RTP_START}
+      RTP_END: ${RTP_END}
+      COOKIE_SECURE: "true"
+      TRUST_PROXY: ${ASTRAPBX_SUBNET}
+      ASTERISK_MODE: ami
+      AMI_HOST: ${ASTRAPBX_GATEWAY}
+      AMI_PORT: ${AMI_PORT}
+      AMI_USER: astrapbx
+      AMI_SECRET: ${AMI_SECRET}
+      ARI_URL: http://${ASTRAPBX_GATEWAY}:${ARI_PORT}
+      ARI_USER: astrapbx
+      ARI_PASSWORD: ${ARI_PASSWORD}
+      FCM_CREDENTIALS: /run/astrapbx-secrets/firebase.json
+      LOG_LEVEL: info
+    volumes:
+      - ${ASTRAPBX_DIR}/data/console:/data
+      - ${ASTRAPBX_DIR}/asterisk/etc:/etc/asterisk
+      - ${ASTRAPBX_DIR}/asterisk/sounds:/var/lib/asterisk/sounds/astrapbx
+      - ${ASTRAPBX_DIR}/asterisk/moh:/var/lib/asterisk/moh/astrapbx
+      - ${ASTRAPBX_DIR}/asterisk/spool:/var/spool/asterisk
+      - ${ASTRAPBX_DIR}/secrets:/run/astrapbx-secrets:ro
+      - ${ASTRAPBX_DIR}/install-report.json:/opt/astrapbx/install-report.json:ro
+    networks: [astrapbx]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    image: nginx:1.28-alpine
+    container_name: astrapbx-web
+    restart: unless-stopped
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST}
+    volumes:
+      - ${ASTRAPBX_SRC}/deploy/nginx/astrapbx.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ${ASTRAPBX_DIR}/certs:/certs:ro
+      - ${ASTRAPBX_DIR}/logs/nginx:/var/log/nginx
+    ports:
+      - "${HTTP_BIND}:${HTTP_PORT}:80"
+      - "${HTTP_BIND}:${HTTPS_PORT}:443"
+    networks: [astrapbx]
+    depends_on: [api]

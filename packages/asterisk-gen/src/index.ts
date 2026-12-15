@@ -40,12 +40,14 @@ export function generateAll(snap: PbxSnapshot): GenerationResult {
 
 /** Modules Asterisk à recharger selon les fichiers modifiés (rechargement à chaud, sans couper les appels). */
 export function modulesToReload(changed: string[]): string[] {
-  const map: Record<string, string> = {
+  const map: Record<string, string | string[]> = {
     'astrapbx/extensions.conf': 'dialplan reload', 'astrapbx/queues.conf': 'module reload app_queue.so',
     'astrapbx/voicemail.conf': 'module reload app_voicemail.so', 'astrapbx/musiconhold.conf': 'module reload res_musiconhold.so',
     'astrapbx/features.conf': 'module reload features', 'astrapbx/res_parking.conf': 'module reload res_parking.so',
     'astrapbx/confbridge.conf': 'module reload app_confbridge.so', 'astrapbx/pjsip.conf': 'module reload res_pjsip.so',
-    'astrapbx/rtp.conf': 'module reload res_rtp_asterisk.so', realtime: 'pjsip reload',
+    'astrapbx/rtp.conf': 'module reload res_rtp_asterisk.so',
+    // Objets PJSIP en temps réel : lus à la demande ; seuls les enregistrements sortants et l'identification par IP sont rechargés
+    realtime: ['module reload res_pjsip_outbound_registration.so', 'module reload res_pjsip_endpoint_identifier_ip.so'],
   };
-  return [...new Set(changed.map((f) => map[f]).filter(Boolean))];
+  return [...new Set(changed.flatMap((f) => map[f] ?? []))];
 }

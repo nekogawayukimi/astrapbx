@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Commande d'exploitation AstraPBX : status | logs [service] | restart [service] | backup [fichier] | restore fichier | diag | update | uninstall
+set -euo pipefail
+SELF="$(readlink -f "${BASH_SOURCE[0]}")"; SRC="$(cd "$(dirname "$SELF")/../.." && pwd)"
+DIR="${ASTRAPBX_DIR:-$(cd "$SRC/.." && pwd)}"
+[[ -f "$DIR/.env" ]] || { echo "Installation introuvable ($DIR/.env)" >&2; exit 1; }
+COMPOSE=(docker compose --env-file "$DIR/.env" -f "$DIR/src/deploy/docker-compose.yml" -p astrapbx)
+cmd="${1:-status}"; shift || true
+case "$cmd" in
+  status)
+    "${COMPOSE[@]}" ps
+    echo; docker exec astrapbx-asterisk asterisk -rx "core show uptime" 2>/dev/null | head -2 || true
+    docker exec astrapbx-asterisk asterisk -rx "pjsip show registrations" 2>/dev/null | tail -3 || true ;;
+  logs) "${COMPOSE[@]}" logs --tail=200 -f "$@" ;;
+  restart) "${COMPOSE[@]}" restart "$@" ;;
+  cli) docker exec -it astrapbx-asterisk asterisk -rvvv ;;
+  backup)
+    out="${1:-$DIR/backups/astrapbx-$(date +%Y%m%d-%H%M%S).tar.gz}"; work="$(mktemp -d)"
+    docker exec astrapbx-postgres pg_dump -U astrapbx -d astrapbx --no-owner --format=custom > "$work/astrapbx.dump"
+    tar -C "$DIR" -cf "$work/files.tar" asterisk/etc/astrapbx asterisk/sounds asterisk/moh asterisk/spool/voicemail asterisk/spool/monitor data/console/keys .env 2>/dev/null || true
+    tar -C "$work" -czf "$out" astrapbx.dump files.tar; rm -rf "$work"; chmod 600 "$out"
+    echo "Sauvegarde : $out" ;;
+  restore)
+    f="${1:?fichier de sauvegarde}"; work="$(mktemp -d)"; tar -C "$work" -xzf "$f"
+    read -r -p "Restaurer $f ? La configuration et les données actuelles seront remplacées. (o/n) " r </dev/tty; [[ "$r" =~ ^[oOyY] ]] || exit 0
+    "${COMPOSE[@]}" stop api asterisk
+    if [[ -f "$work/astrapbx.dump" ]]; then
+      docker exec -i astrapbx-postgres pg_restore -U astrapbx -d astrapbx --clean --if-exists --no-owner < "$work/astrapbx.dump"
+    fi
+    if [[ -f "$work/files.tar" ]]; then cp "$DIR/.env" "$work/env.courant"; tar -C "$DIR" -xf "$work/files.tar" --exclude=.env; fi
+    "${COMPOSE[@]}" start asterisk api; rm -rf "$work"; echo "Restauration terminée." ;;
+  diag) exec "$DIR/src/deploy/install.sh" --diagnostic --dir "$DIR" ;;
+  update) echo "Mettez à jour depuis un dépôt à jour : sudo ./deploy/install.sh --dir $DIR (les données et secrets sont conservés)." ;;
+  uninstall) exec "$DIR/src/deploy/uninstall.sh" --dir "$DIR" "$@" ;;
+  *) sed -n 2p "$SELF"; exit 2 ;;
+esac

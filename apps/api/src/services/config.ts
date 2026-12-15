@@ -41,9 +41,14 @@ async function writeFilesAtomically(files: GeneratedFiles) {
   const prev = path.join(root, '.astrapbx-previous');
   await fs.rm(staging, { recursive: true, force: true });
   await fs.mkdir(staging, { recursive: true });
+  // Fichiers lisibles par Asterisk : même propriétaire que le dossier de configuration (utile si la console tourne en root)
+  const owner = await fs.stat(root);
+  const asRoot = process.getuid?.() === 0;
+  if (asRoot) await fs.chown(staging, owner.uid, owner.gid);
   for (const [name, content] of Object.entries(files)) {
     const target = path.join(staging, path.basename(name));
     await fs.writeFile(target, content, { mode: 0o640 });
+    if (asRoot) await fs.chown(target, owner.uid, owner.gid);
   }
   await fs.rm(prev, { recursive: true, force: true });
   await fs.rename(live, prev).catch(() => {});

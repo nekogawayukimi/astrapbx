@@ -68,7 +68,7 @@ class AmiPbx extends EventEmitter implements Pbx {
 
   async command(cmd: string) {
     const r = await this.ami.action({ Action: 'Command', Command: cmd }, 30_000);
-    if (r.Response === 'Error') throw new Error(r.Message ?? `Commande refusée : ${cmd}`);
+    if (r.Response === 'Error') throw new Error(`« ${cmd} » refusée par Asterisk : ${(r.Output ?? r.Message ?? '').trim().slice(0, 300)}`);
     return r.Output ?? '';
   }
   async dbPut(family: string, key: string, value: string) { await this.ami.action({ Action: 'DBPut', Family: family, Key: key, Val: value }); }

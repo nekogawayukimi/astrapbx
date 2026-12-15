@@ -52,7 +52,7 @@ describe('générateur', () => {
     expect(r.files['astrapbx/res_parking.conf']).toContain('parkpos = 701-720');
   });
   it('modules à recharger', () => {
-    expect(modulesToReload(['astrapbx/queues.conf', 'realtime'])).toEqual(['module reload app_queue.so', 'pjsip reload']);
+    expect(modulesToReload(['astrapbx/queues.conf', 'realtime'])).toEqual(['module reload app_queue.so', 'module reload res_pjsip_outbound_registration.so', 'module reload res_pjsip_endpoint_identifier_ip.so']);
   });
 });
 
