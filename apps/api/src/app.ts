@@ -79,6 +79,14 @@ export function createApp(ctx: AppContext) {
   api.use((_req, _res, next) => next(new HttpError(404, 'not_found', 'Route inconnue')));
   app.use('/api/v1', api);
 
+  // Lien de provisioning envoyé par email : ouvre AsterPhone (le jeton reste dans le fragment #, jamais envoyé au serveur)
+  app.get('/provision.js', (_req, res) => res.type('application/javascript').send(
+    "var q=location.hash.slice(1);var a=document.getElementById('open');if(q){a.href='asterphone://provision?'+q;location.href=a.href;}else{a.textContent='Lien incomplet';}"));
+  app.get('/provision', (_req, res) => res.type('html').send(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Configurer AsterPhone</title>
+<style>body{font-family:system-ui,sans-serif;max-width:28rem;margin:3rem auto;padding:0 1rem;color:#0f172a}a.b{display:block;margin-top:1.5rem;padding:1rem;border-radius:.75rem;background:#2563eb;color:#fff;text-align:center;text-decoration:none;font-weight:600}</style></head>
+<body><h1>Configurer AsterPhone</h1><p>Ce lien configure votre poste dans l'application AsterPhone. Il ne sert qu'une fois et expire au bout de 15 minutes.</p>
+<a id="open" class="b" href="#">Ouvrir AsterPhone</a><p>Si rien ne se passe, installez d'abord AsterPhone, puis rouvrez ce lien depuis votre téléphone.</p><script src="/provision.js"></script></body></html>`));
+
   // Application React (production)
   if (env.WEB_DIST && fs.existsSync(env.WEB_DIST)) {
     app.use(express.static(env.WEB_DIST, { index: false, maxAge: '1h' }));
