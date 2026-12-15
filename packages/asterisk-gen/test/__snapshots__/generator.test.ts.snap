@@ -1,0 +1,517 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`générateur > génère une configuration valide sans erreur 1`] = `
+"; ====================================================================
+; Fichier généré par AstraPBX — NE PAS MODIFIER À LA MAIN.
+; Les fichiers écrits à la main hors du dossier astrapbx/ restent intacts.
+; ====================================================================
+[globals]
+ASTRAPBX_TZ=Europe/Paris
+
+; Postes de classe « internal »
+[astrapbx-from-ext-internal]
+include => astrapbx-emergency
+include => astrapbx-features
+include => astrapbx-local
+include => parkedcalls
+
+; Postes de classe « national »
+[astrapbx-from-ext-national]
+include => astrapbx-emergency
+include => astrapbx-features
+include => astrapbx-local
+include => parkedcalls
+include => astrapbx-out-national
+
+; Postes de classe « mobile »
+[astrapbx-from-ext-mobile]
+include => astrapbx-emergency
+include => astrapbx-features
+include => astrapbx-local
+include => parkedcalls
+include => astrapbx-out-mobile
+
+; Postes de classe « international »
+[astrapbx-from-ext-international]
+include => astrapbx-emergency
+include => astrapbx-features
+include => astrapbx-local
+include => parkedcalls
+include => astrapbx-out-international
+
+; Postes de classe « premium »
+[astrapbx-from-ext-premium]
+include => astrapbx-emergency
+include => astrapbx-features
+include => astrapbx-local
+include => parkedcalls
+include => astrapbx-out-premium
+
+; Numéros d'urgence : toujours autorisés, premier trunk disponible
+[astrapbx-emergency]
+exten => 15,1,NoOp(Appel d'urgence 15)
+ same => n,Gosub(astrapbx-sub-out,s,1(15,trunk-ovh&trunk-orange,urgence,1))
+ same => n,Hangup()
+exten => 17,1,NoOp(Appel d'urgence 17)
+ same => n,Gosub(astrapbx-sub-out,s,1(17,trunk-ovh&trunk-orange,urgence,1))
+ same => n,Hangup()
+exten => 18,1,NoOp(Appel d'urgence 18)
+ same => n,Gosub(astrapbx-sub-out,s,1(18,trunk-ovh&trunk-orange,urgence,1))
+ same => n,Hangup()
+exten => 112,1,NoOp(Appel d'urgence 112)
+ same => n,Gosub(astrapbx-sub-out,s,1(112,trunk-ovh&trunk-orange,urgence,1))
+ same => n,Hangup()
+exten => 114,1,NoOp(Appel d'urgence 114)
+ same => n,Gosub(astrapbx-sub-out,s,1(114,trunk-ovh&trunk-orange,urgence,1))
+ same => n,Hangup()
+exten => 115,1,NoOp(Appel d'urgence 115)
+ same => n,Gosub(astrapbx-sub-out,s,1(115,trunk-ovh&trunk-orange,urgence,1))
+ same => n,Hangup()
+exten => 119,1,NoOp(Appel d'urgence 119)
+ same => n,Gosub(astrapbx-sub-out,s,1(119,trunk-ovh&trunk-orange,urgence,1))
+ same => n,Hangup()
+exten => 191,1,NoOp(Appel d'urgence 191)
+ same => n,Gosub(astrapbx-sub-out,s,1(191,trunk-ovh&trunk-orange,urgence,1))
+ same => n,Hangup()
+exten => 196,1,NoOp(Appel d'urgence 196)
+ same => n,Gosub(astrapbx-sub-out,s,1(196,trunk-ovh&trunk-orange,urgence,1))
+ same => n,Hangup()
+exten => 197,1,NoOp(Appel d'urgence 197)
+ same => n,Gosub(astrapbx-sub-out,s,1(197,trunk-ovh&trunk-orange,urgence,1))
+ same => n,Hangup()
+
+; Postes, groupes, files, SVI et salles de conférence
+[astrapbx-local]
+exten => 201,1,NoOp(Poste 201 - Accueil)
+ same => n,Gosub(astrapbx-sub-dial-ext,s,1(201,,0))
+ same => n,Hangup()
+exten => 207,1,NoOp(Poste 207 - Karim Haddad)
+ same => n,Gosub(astrapbx-sub-dial-ext,s,1(207,207-mob-1,1))
+ same => n,Hangup()
+exten => 500,1,Goto(astrapbx-rg-1,s,1)
+exten => 600,1,Goto(astrapbx-queue-1,s,1)
+exten => 599,1,Goto(astrapbx-ivr-1,s,1)
+exten => 800,1,Answer()
+ same => n,ConfBridge(astrapbx-800,astrapbx_bridge,astrapbx_user,astrapbx_menu)
+ same => n,Hangup()
+
+; ARG1=poste, ARG2=endpoints supplémentaires (&), ARG3=push mobile
+[astrapbx-sub-dial-ext]
+exten => s,1,Set(EXT=\${ARG1})
+ same => n,Set(DB_BASE=ASTRAPBX/ext/\${EXT})
+ same => n,Set(__ASTRAPBX_CALLED=\${EXT})
+ same => n,GotoIf($["\${DB(\${DB_BASE}/dnd)}" = "1"]?dnd)
+ same => n,Set(CFIM=\${DB(\${DB_BASE}/cfim)})
+ same => n,GotoIf($["\${CFIM}" != ""]?cfim)
+ same => n,GotoIf($["\${DB(\${DB_BASE}/cw)}" = "0" & "\${DEVICE_STATE(PJSIP/\${EXT})}" = "INUSE"]?busy)
+ same => n,GotoIf($["\${ARG3}" = "1" & "\${PUSHGW_DONE}" = ""]?push)
+ same => n(dial),Set(D=\${PJSIP_DIAL_CONTACTS(\${EXT})})
+ same => n,Set(MOBS=\${ARG2})
+ same => n,While($["\${MOBS}" != ""])
+ same => n,Set(M=\${SHIFT(MOBS,&)})
+ same => n,Set(MC=\${PJSIP_DIAL_CONTACTS(\${M})})
+ same => n,ExecIf($["\${MC}" != ""]?Set(D=\${IF($["\${D}" = ""]?\${MC}:\${D}&\${MC})}))
+ same => n,EndWhile()
+ same => n,GotoIf($["\${D}" = ""]?unreach)
+ same => n,Set(DELAY=\${IF($["\${DB(\${DB_BASE}/cfna)}" = ""]?30:\${DB(\${DB_BASE}/cfna_delay)})})
+ same => n,Set(DELAY=\${IF($["\${DELAY}" = ""]?30:\${DELAY})})
+ same => n,ExecIf($["\${DB(\${DB_BASE}/rec)}" = "always"]?MixMonitor(\${UNIQUEID}.wav,b))
+ same => n,Set(DOPTS=tTkKxXhHb(astrapbx-sub-headers^s^1))
+ same => n,ExecIf($["\${ASTRAPBX_RBT}" != ""]?Set(DOPTS=\${DOPTS}m(\${ASTRAPBX_RBT})))
+ same => n,Dial(\${D},\${DELAY},\${DOPTS})
+ same => n,GotoIf($["\${DIALSTATUS}" = "BUSY"]?busy)
+ same => n,GotoIf($["\${DIALSTATUS}" = "CHANUNAVAIL"]?unreach)
+ same => n,Set(CF=\${DB(\${DB_BASE}/cfna)})
+ same => n,GotoIf($["\${CF}" != ""]?fwd)
+ same => n,Gosub(astrapbx-sub-voicemail,s,1(\${EXT},u))
+ same => n,Return()
+ same => n(busy),Set(CF=\${DB(\${DB_BASE}/cfb)})
+ same => n,GotoIf($["\${CF}" != ""]?fwd)
+ same => n,Gosub(astrapbx-sub-voicemail,s,1(\${EXT},b))
+ same => n,Return()
+ same => n(unreach),Set(CF=\${DB(\${DB_BASE}/cfu)})
+ same => n,GotoIf($["\${CF}" != ""]?fwd)
+ same => n,Gosub(astrapbx-sub-voicemail,s,1(\${EXT},u))
+ same => n,Return()
+ same => n(dnd),Gosub(astrapbx-sub-voicemail,s,1(\${EXT},b))
+ same => n,Return()
+ same => n(cfim),Set(CF=\${CFIM})
+ same => n(fwd),GotoIf($["\${CF}" = "vm"]?vmfwd)
+ same => n,Set(CALLERID(name)=Renvoi \${EXT}: \${CALLERID(name)})
+ same => n,Gosub(astrapbx-sub-forward,s,1(\${CF},\${EXT}))
+ same => n,Return()
+ same => n(vmfwd),Gosub(astrapbx-sub-voicemail,s,1(\${EXT},u))
+ same => n,Return()
+ same => n(push),Set(PUSHGW_DONE=1)
+ same => n,Stasis(pushgw,\${EXT},\${CALLERID(num)},\${CALLERID(name)})
+ same => n,Set(__ASTRAPBX_PUSH_CALLID=\${UNIQUEID})
+ same => n,GotoIf($["\${PUSHGW_DECLINED}" = "1"]?dnd:dial)
+
+; ARG1=boîte, ARG2=u (indisponible) ou b (occupé)
+[astrapbx-sub-voicemail]
+exten => s,1,GotoIf($["\${VM_INFO(\${ARG1}@default,exists)}" = "1"]?vm)
+ same => n,Playback(vm-nobodyavail)
+ same => n,Hangup()
+ same => n(vm),Answer()
+ same => n,VoiceMail(\${ARG1}@default,\${ARG2})
+ same => n,Hangup()
+
+; Gestionnaire pré-composition : en-têtes lus par AsterPhone pour relier l'INVITE au push
+[astrapbx-sub-headers]
+exten => s,1,ExecIf($["\${ASTRAPBX_PUSH_CALLID}" != ""]?Set(PJSIP_HEADER(add,X-Asterphone-Call-Id)=\${ASTRAPBX_PUSH_CALLID}))
+ same => n,ExecIf($["\${ASTRAPBX_QUEUE}" != ""]?Set(PJSIP_HEADER(add,X-Asterphone-Queue)=\${ASTRAPBX_QUEUE}))
+ same => n,Return()
+
+; ARG1=son
+[astrapbx-sub-announce]
+exten => s,1,Answer()
+ same => n,Playback(\${ARG1})
+ same => n,Hangup()
+
+; Renvoi vers un numéro interne ou externe, ARG1=numéro, ARG2=poste renvoyé
+[astrapbx-sub-forward]
+exten => s,1,Set(__ASTRAPBX_FWD_FROM=\${ARG2})
+ same => n,GotoIf($[\${LEN(\${ARG1})} <= 6]?internal)
+ same => n,Goto(astrapbx-out-forward,\${ARG1},1)
+ same => n(internal),Goto(astrapbx-local,\${ARG1},1)
+
+; Codes étoile, éditables dans la console
+[astrapbx-features]
+exten => *97,1,Answer()
+ same => n,VoiceMailMain(\${ASTRAPBX_EXT}@default,s)
+ same => n,Hangup()
+exten => *98,1,Answer()
+ same => n,VoiceMailMain(@default)
+ same => n,Hangup()
+exten => *72,1,Answer()
+ same => n,Playback(call-fwd-unconditional)
+ same => n,Read(NUM,vm-enter-num-to-call,20)
+ same => n,Goto(_*72.,1)
+exten => _*72.,1,Answer()
+ same => n,Set(NUM=\${IF($["\${NUM}" = ""]?\${EXTEN:3}:\${NUM})})
+ same => n,GotoIf($["\${NUM}" = ""]?end)
+ same => n,Set(DB(ASTRAPBX/ext/\${ASTRAPBX_EXT}/cfim)=\${NUM})
+ same => n,UserEvent(AstraPBX,type: cfim,ext: \${ASTRAPBX_EXT},value: \${NUM})
+ same => n,Playback(call-fwd-unconditional&for&extension&is-set-to)
+ same => n,SayDigits(\${NUM})
+ same => n(end),Hangup()
+exten => #72,1,Answer()
+ same => n,Set(DB_RESULT=\${DB_DELETE(ASTRAPBX/ext/\${ASTRAPBX_EXT}/cfim)})
+ same => n,UserEvent(AstraPBX,type: cfim,ext: \${ASTRAPBX_EXT},value: )
+ same => n,Playback(call-fwd-unconditional&de-activated)
+ same => n,Hangup()
+exten => *76,1,Answer()
+ same => n,Set(NEW=\${IF($["\${DB(ASTRAPBX/ext/\${ASTRAPBX_EXT}/dnd)}" = "1"]?0:1)})
+ same => n,Set(DB(ASTRAPBX/ext/\${ASTRAPBX_EXT}/dnd)=\${NEW})
+ same => n,UserEvent(AstraPBX,type: dnd,ext: \${ASTRAPBX_EXT},value: \${NEW})
+ same => n,Playback(do-not-disturb&\${IF($["\${NEW}" = "1"]?activated:de-activated)})
+ same => n,Hangup()
+exten => *8,1,Pickup()
+ same => n,Hangup()
+exten => _**X.,1,Pickup(\${EXTEN:2}@PJSIP)
+ same => n,PickupChan(PJSIP/\${EXTEN:2})
+ same => n,Hangup()
+exten => *45,1,Answer()
+ same => n,Set(Q=\${DB(ASTRAPBX/ext/\${ASTRAPBX_EXT}/queues)})
+ same => n,GotoIf($["\${Q}" = ""]?none)
+ same => n,Set(STATE=\${IF($["\${DB(ASTRAPBX/ext/\${ASTRAPBX_EXT}/qlogged)}" = "1"]?0:1)})
+ same => n,While($["\${Q}" != ""])
+ same => n,Set(QN=\${SHIFT(Q,&)})
+ same => n,ExecIf($["\${STATE}" = "1"]?AddQueueMember(\${QN},PJSIP/\${ASTRAPBX_EXT}):RemoveQueueMember(\${QN},PJSIP/\${ASTRAPBX_EXT}))
+ same => n,EndWhile()
+ same => n,Set(DB(ASTRAPBX/ext/\${ASTRAPBX_EXT}/qlogged)=\${STATE})
+ same => n,UserEvent(AstraPBX,type: queue_login,ext: \${ASTRAPBX_EXT},value: \${STATE})
+ same => n,Playback(\${IF($["\${STATE}" = "1"]?agent-loginok:agent-loggedoff)})
+ same => n(none),Hangup()
+exten => _*28X.,1,Answer()
+ same => n,Set(DB(ASTRAPBX/perm/calendar)=\${DB(ASTRAPBX/ext/\${ASTRAPBX_EXT}/perm_calendar)})
+ same => n,GotoIf($["\${DB(ASTRAPBX/ext/\${ASTRAPBX_EXT}/perm_calendar)}" != "1"]?denied)
+ same => n,Set(CAL=\${EXTEN:3})
+ same => n,Set(CUR=\${DB(ASTRAPBX/calendar/\${CAL}/force)})
+ same => n,Set(NEW=\${IF($["\${CUR}" = "closed"]?none:closed)})
+ same => n,Set(DB(ASTRAPBX/calendar/\${CAL}/force)=\${NEW})
+ same => n,UserEvent(AstraPBX,type: calendar_force,calendar: \${CAL},value: \${NEW})
+ same => n,Playback(beep)
+ same => n,Hangup()
+ same => n(denied),Playback(access-denied)
+ same => n,Hangup()
+exten => *77,1,Answer()
+ same => n,Playback(vm-rec-name)
+ same => n,Set(F=astrapbx/recorded/\${ASTRAPBX_EXT}-\${EPOCH})
+ same => n,Record(\${F}.wav,3,120,k)
+ same => n,Playback(\${F})
+ same => n,UserEvent(AstraPBX,type: announcement_recorded,ext: \${ASTRAPBX_EXT},file: \${F}.wav)
+ same => n,Hangup()
+exten => *43,1,Answer()
+ same => n,Playback(demo-echotest)
+ same => n,Echo()
+ same => n,Hangup()
+exten => _*80X.,1,Set(PJSIP_HEADER(add,Alert-Info)=<http://localhost>\\;info=alert-autoanswer\\;delay=0)
+ same => n,Set(PJSIP_HEADER(add,Call-Info)=<sip:localhost>\\;answer-after=0)
+ same => n,Page(PJSIP/\${EXTEN:3},i,10)
+ same => n,Hangup()
+exten => _*XXX,1,Gosub(astrapbx-sub-voicemail,s,1(\${EXTEN:1},u))
+ same => n,Hangup()
+
+; Appels entrants des trunks : SDA vers routes entrantes
+[astrapbx-from-trunk]
+exten => +33184602100,1,Set(__ASTRAPBX_DID=+33184602100)
+ same => n,Set(CDR(userfield)=did:+33184602100)
+ same => n,Goto(astrapbx-inroute-1,s,1)
+ same => n,Hangup()
+exten => 0184602100,1,Set(__ASTRAPBX_DID=+33184602100)
+ same => n,Set(CDR(userfield)=did:+33184602100)
+ same => n,Goto(astrapbx-inroute-1,s,1)
+ same => n,Hangup()
+exten => 33184602100,1,Set(__ASTRAPBX_DID=+33184602100)
+ same => n,Set(CDR(userfield)=did:+33184602100)
+ same => n,Goto(astrapbx-inroute-1,s,1)
+ same => n,Hangup()
+exten => _[+0-9].,1,NoOp(SDA inconnue \${EXTEN})
+ same => n,Playback(ss-noservice)
+ same => n,Hangup()
+
+; Route entrante « Standard »
+[astrapbx-inroute-1]
+exten => s,1,NoOp(Route entrante Standard)
+ same => n,Set(CDR(userfield)=\${CDR(userfield)}\\;route:1)
+ same => n,GotoIf($["\${CALLERID(num)}" = "" | "\${CALLERID(num)}" = "anonymous" | "\${CALLERID(pres):0:6}" = "prohib"]?reject)
+ same => n,GotoIf($["\${CALLERID(num)}" = "0899999999"]?reject)
+ same => n(allowed),NoOp()
+ same => n,Set(CALLERID(name)=Standard \${CALLERID(name)})
+ same => n,Set(CHANNEL(musicclass)=jazz)
+ same => n,Set(__ASTRAPBX_RBT=astrapbx-rbt-2)
+ same => n,Gosub(astrapbx-cal-1,s,1)
+ same => n,GotoIf($["\${GOSUB_RETVAL}" = "holiday"]?holiday)
+ same => n,GotoIf($["\${GOSUB_RETVAL}" = "closed"]?closed)
+ same => n,Goto(astrapbx-ivr-1,s,1)
+ same => n,Hangup()
+ same => n(closed),Gosub(astrapbx-sub-voicemail,s,1(201,u))
+ same => n,Hangup()
+ same => n(holiday),Gosub(astrapbx-sub-voicemail,s,1(201,u))
+ same => n,Hangup()
+ same => n(reject),Answer()
+ same => n,Playback(ss-noservice)
+ same => n,Hangup(21)
+ same => n(nomatch),Return()
+
+; Calendrier « Accueil » : renvoie open, closed ou holiday
+[astrapbx-cal-1]
+exten => s,1,Set(F=\${DB(ASTRAPBX/calendar/1/force)})
+ same => n,Set(F=\${IF($["\${F}" = ""]?none:\${F})})
+ same => n,GotoIf($["\${F}" = "open"]?open)
+ same => n,GotoIf($["\${F}" = "closed"]?closed)
+ same => n,Set(TODAY=\${STRFTIME(\${EPOCH},Europe/Paris,%Y-%m-%d)})
+ same => n,GotoIf($["\${TODAY}" = "2026-01-01"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2026-04-06"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2026-05-01"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2026-05-08"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2026-05-14"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2026-05-25"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2026-07-14"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2026-08-15"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2026-11-01"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2026-11-11"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2026-12-25"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2027-01-01"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2027-03-29"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2027-05-01"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2027-05-08"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2027-05-06"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2027-05-17"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2027-07-14"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2027-08-15"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2027-11-01"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2027-11-11"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2027-12-25"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2028-01-01"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2028-04-17"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2028-05-01"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2028-05-08"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2028-05-25"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2028-06-05"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2028-07-14"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2028-08-15"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2028-11-01"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2028-11-11"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2028-12-25"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2029-01-01"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2029-04-02"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2029-05-01"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2029-05-08"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2029-05-10"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2029-05-21"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2029-07-14"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2029-08-15"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2029-11-01"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2029-11-11"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2029-12-25"]?holiday)
+ same => n,GotoIf($["\${TODAY}" = "2026-12-24"]?holiday)
+ same => n,GotoIfTime(09:00-12:30,mon,*,*,Europe/Paris?open)
+ same => n,GotoIfTime(14:00-18:00,mon,*,*,Europe/Paris?open)
+ same => n(closed),Return(closed)
+ same => n(open),Return(open)
+ same => n(holiday),Return(holiday)
+
+; SVI « Principal »
+[astrapbx-ivr-1]
+include => astrapbx-local
+exten => s,1,Answer()
+ same => n,Set(TRIES=0)
+ same => n,Set(CDR(userfield)=\${CDR(userfield)}\\;ivr:1)
+ same => n(loop),Background(astrapbx/accueil)
+ same => n,WaitExten(5)
+exten => 1,1,Set(CDR(userfield)=\${CDR(userfield)}\\;ivr:1:1)
+ same => n,Goto(astrapbx-queue-1,s,1)
+exten => 2,1,Set(CDR(userfield)=\${CDR(userfield)}\\;ivr:1:2)
+ same => n,Goto(astrapbx-ivr-2,s,1)
+exten => t,1,Set(TRIES=$[\${TRIES} + 1])
+ same => n,GotoIf($[\${TRIES} <= 2]?s,loop)
+ same => n,Goto(astrapbx-local,201,1)
+exten => i,1,Playback(option-is-invalid)
+ same => n,Set(TRIES=$[\${TRIES} + 1])
+ same => n,GotoIf($[\${TRIES} <= 2]?s,loop)
+ same => n,Hangup()
+
+; SVI « Sous-menu »
+[astrapbx-ivr-2]
+exten => s,1,Answer()
+ same => n,Set(TRIES=0)
+ same => n,Set(CDR(userfield)=\${CDR(userfield)}\\;ivr:2)
+ same => n(loop),Background(silence/1)
+ same => n,WaitExten(5)
+exten => 9,1,Set(CDR(userfield)=\${CDR(userfield)}\\;ivr:2:9)
+ same => n,Goto(astrapbx-ivr-1,s,1)
+exten => 1,1,Set(CDR(userfield)=\${CDR(userfield)}\\;ivr:2:1)
+ same => n,Goto(astrapbx-rg-1,s,1)
+exten => t,1,Set(TRIES=$[\${TRIES} + 1])
+ same => n,GotoIf($[\${TRIES} <= 1]?s,loop)
+ same => n,Hangup()
+exten => i,1,Playback(option-is-invalid)
+ same => n,Set(TRIES=$[\${TRIES} + 1])
+ same => n,GotoIf($[\${TRIES} <= 1]?s,loop)
+ same => n,Hangup()
+
+; File « Support technique »
+[astrapbx-queue-1]
+exten => s,1,Answer()
+ same => n,Set(CDR(userfield)=\${CDR(userfield)}\\;queue:1)
+ same => n,Set(CHANNEL(musicclass)=jazz)
+ same => n,Set(__ASTRAPBX_QUEUE=Support technique)
+ same => n,Queue(astrapbx-q1-support-technique,tTkKxXb(astrapbx-sub-headers^s^1),,,300)
+ same => n,NoOp(Sortie de file : \${QUEUESTATUS})
+ same => n,Gosub(astrapbx-sub-voicemail,s,1(201,u))
+ same => n,Hangup()
+
+; Groupe d'appel « Commercial » (circular)
+[astrapbx-rg-1]
+exten => s,1,Set(CDR(userfield)=\${CDR(userfield)}\\;rg:1)
+ same => n,Set(LEGS=PJSIP/201^PJSIP/207^Local/0612345678@astrapbx-rg-external)
+ same => n,Set(N=3)
+ same => n,Set(START=\${DB(ASTRAPBX/rg/1/next)})
+ same => n,Set(START=\${IF($["\${START}" = ""]?0:\${START})})
+ same => n,Set(I=0)
+ same => n,Set(DEADLINE=$[\${EPOCH} + 60])
+ same => n,While($[\${I} < \${N} & \${EPOCH} < \${DEADLINE}])
+ same => n,Set(IDX=$[(\${START} + \${I}) % \${N}])
+ same => n,Set(DB(ASTRAPBX/rg/1/next)=$[(\${IDX} + 1) % \${N}])
+ same => n,Dial(\${CUT(LEGS,^,$[\${IDX} + 1])},15,tTkK)
+ same => n,ExecIf($["\${DIALSTATUS}" = "ANSWER"]?ExitWhile())
+ same => n,Set(I=$[\${I} + 1])
+ same => n,EndWhile()
+ same => n,GotoIf($["\${DIALSTATUS}" = "ANSWER"]?done)
+ same => n,Gosub(astrapbx-sub-voicemail,s,1(201,u))
+ same => n(done),Hangup()
+
+; Route sortante « France fixes » (classe national, priorité 10)
+[astrapbx-route-1]
+exten => _0[1-59]XXXXXXXX,1,ExecIf($["\${ASTRAPBX_PIN}" != ""]?Authenticate(\${ASTRAPBX_PIN}))
+ same => n,Gosub(astrapbx-sub-out,s,1(\${EXTEN},trunk-orange&trunk-ovh,1,0))
+ same => n,Hangup()
+
+; Route sortante « Mobiles » (classe mobile, priorité 20)
+[astrapbx-route-2]
+exten => _0[67]XXXXXXXX,1,ExecIf($["\${ASTRAPBX_PIN}" != ""]?Authenticate(\${ASTRAPBX_PIN}))
+ same => n,Gosub(astrapbx-sub-out,s,1(\${EXTEN},trunk-orange&trunk-ovh,2,0))
+ same => n,Hangup()
+
+; Route sortante « International » (classe international, priorité 30)
+[astrapbx-route-3]
+exten => _00Z.,1,ExecIf($["\${ASTRAPBX_PIN}" != ""]?Authenticate(\${ASTRAPBX_PIN}))
+ same => n,Gosub(astrapbx-sub-out,s,1(\${EXTEN},trunk-orange&trunk-ovh,3,0))
+ same => n,Hangup()
+
+; Routes autorisées pour la classe national
+[astrapbx-out-national]
+include => astrapbx-route-1
+
+; Routes autorisées pour la classe mobile
+[astrapbx-out-mobile]
+include => astrapbx-route-1
+include => astrapbx-route-2
+
+; Routes autorisées pour la classe international
+[astrapbx-out-international]
+include => astrapbx-route-1
+include => astrapbx-route-2
+include => astrapbx-route-3
+
+; Routes autorisées pour la classe premium
+[astrapbx-out-premium]
+include => astrapbx-route-1
+include => astrapbx-route-2
+include => astrapbx-route-3
+
+; Renvois et destinations externes (routage complet)
+[astrapbx-out-forward]
+include => astrapbx-route-1
+include => astrapbx-route-2
+include => astrapbx-route-3
+
+; ARG1=numéro, ARG2=endpoints trunks (&), ARG3=route, ARG4=urgence
+[astrapbx-sub-out]
+exten => s,1,Set(NUM=\${ARG1})
+ same => n,Set(TRUNKS=\${ARG2})
+ same => n,ExecIf($["\${ASTRAPBX_CLI}" != ""]?Set(CALLERID(num)=\${ASTRAPBX_CLI}))
+ same => n,ExecIf($["\${ASTRAPBX_CLIR}" = "1" & "\${ARG4}" != "1"]?Set(CALLERID(pres)=prohib))
+ same => n,ExecIf($["\${DB(ASTRAPBX/ext/\${ASTRAPBX_EXT}/rec)}" = "always"]?MixMonitor(\${UNIQUEID}.wav,b))
+ same => n,Set(CDR(userfield)=\${CDR(userfield)}\\;outroute:\${ARG3})
+ same => n,While($["\${TRUNKS}" != ""])
+ same => n,Set(T=\${SHIFT(TRUNKS,&)})
+ same => n,Gosub(astrapbx-trunk-info,\${T},1)
+ same => n,Set(LIMIT=\${CUT(GOSUB_RETVAL,|,1)})
+ same => n,Set(FMT=\${CUT(GOSUB_RETVAL,|,2)})
+ same => n,ExecIf($[\${GROUP_COUNT(\${T}@trunks)} >= \${LIMIT}]?ContinueWhile())
+ same => n,Set(GROUP(trunks)=\${T})
+ same => n,Set(DN=\${NUM})
+ same => n,ExecIf($["\${FMT}" = "e164" & "\${NUM:0:1}" = "0" & "\${NUM:1:1}" != "0"]?Set(DN=+33\${NUM:1}))
+ same => n,ExecIf($["\${FMT}" = "e164" & "\${NUM:0:2}" = "00"]?Set(DN=+\${NUM:2}))
+ same => n,Dial(PJSIP/\${DN}@\${T},,tTkKxX)
+ same => n,GotoIf($["\${DIALSTATUS}" = "ANSWER" | "\${DIALSTATUS}" = "BUSY" | "\${DIALSTATUS}" = "NOANSWER" | "\${DIALSTATUS}" = "CANCEL"]?done)
+ same => n,NoOp(Trunk \${T} en échec (\${DIALSTATUS} / \${HANGUPCAUSE}), essai du suivant)
+ same => n,EndWhile()
+ same => n,Playback(all-circuits-busy-now)
+ same => n(done),Return()
+
+; Limite d'appels simultanés et format de numéro par trunk
+[astrapbx-trunk-info]
+exten => trunk-orange,1,Return(30|e164)
+exten => trunk-ovh,1,Return(10|national)
+exten => _[a-zA-Z0-9].,1,Return(9999|national)
+
+; Membre externe de groupe, avec confirmation
+[astrapbx-rg-external]
+exten => _X.,1,Dial(Local/\${EXTEN}@astrapbx-out-forward/n,,U(astrapbx-sub-confirm))
+ same => n,Hangup()
+
+; Membre externe de groupe, sans confirmation
+[astrapbx-rg-external-noconfirm]
+exten => _X.,1,Goto(astrapbx-out-forward,\${EXTEN},1)
+
+; Confirmation de prise d'appel par le membre externe
+[astrapbx-sub-confirm]
+exten => s,1,Read(OK,followme/options&silence/1,1,,2,5)
+ same => n,ExecIf($["\${OK}" != "1"]?Set(GOSUB_RESULT=CONTINUE))
+ same => n,Return()
+"
+`;

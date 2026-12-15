@@ -1,0 +1,15 @@
+[Unit]
+Description=AstraPBX : chaîne de pare-feu ASTRAPBX (bannissements SIP)
+After=docker.service network-online.target
+Wants=docker.service
+
+[Service]
+Type=simple
+Environment=ASTRAPBX_DIR=@DIR@
+ExecStart=/usr/local/sbin/astrapbx-firewall loop
+ExecStopPost=/usr/local/sbin/astrapbx-firewall teardown
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
