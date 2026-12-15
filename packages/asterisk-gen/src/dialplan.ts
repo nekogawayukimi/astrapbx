@@ -146,7 +146,7 @@ export function generateDialplan(snap: PbxSnapshot): { text: string; dp: Dialpla
     'Set(DELAY=${IF($["${DB(${DB_BASE}/cfna)}" = ""]?30:${DB(${DB_BASE}/cfna_delay)})})',
     'Set(DELAY=${IF($["${DELAY}" = ""]?30:${DELAY})})',
     'ExecIf($["${DB(${DB_BASE}/rec)}" = "always"]?MixMonitor(${UNIQUEID}.wav,b))',
-    'Set(DOPTS=tTkKxXhH)',
+    'Set(DOPTS=tTkKxXhHb(astrapbx-sub-headers^s^1))',
     'ExecIf($["${ASTRAPBX_RBT}" != ""]?Set(DOPTS=${DOPTS}m(${ASTRAPBX_RBT})))',
     'Dial(${D},${DELAY},${DOPTS})',
     'GotoIf($["${DIALSTATUS}" = "BUSY"]?busy)',
@@ -175,6 +175,7 @@ export function generateDialplan(snap: PbxSnapshot): { text: string; dp: Dialpla
     // Passerelle push ARI (EF-134) : réveille les mobiles, attend ContactStatus, puis continue ici
     'n(push),Set(PUSHGW_DONE=1)',
     'Stasis(pushgw,${EXT},${CALLERID(num)},${CALLERID(name)})',
+    'Set(__ASTRAPBX_PUSH_CALLID=${UNIQUEID})',
     'GotoIf($["${PUSHGW_DECLINED}" = "1"]?dnd:dial)',
   ]);
 
@@ -189,6 +190,13 @@ export function generateDialplan(snap: PbxSnapshot): { text: string; dp: Dialpla
     'Hangup()',
   ]);
   void boxes;
+
+  dp.context('astrapbx-sub-headers', "Gestionnaire pré-composition : en-têtes lus par AsterPhone pour relier l'INVITE au push");
+  dp.exten('s', [
+    'ExecIf($["${ASTRAPBX_PUSH_CALLID}" != ""]?Set(PJSIP_HEADER(add,X-Asterphone-Call-Id)=${ASTRAPBX_PUSH_CALLID}))',
+    'ExecIf($["${ASTRAPBX_QUEUE}" != ""]?Set(PJSIP_HEADER(add,X-Asterphone-Queue)=${ASTRAPBX_QUEUE}))',
+    'Return()',
+  ]);
 
   dp.context('astrapbx-sub-announce', 'ARG1=son');
   dp.exten('s', ['Answer()', 'Playback(${ARG1})', 'Hangup()']);
@@ -232,7 +240,7 @@ export function generateDialplan(snap: PbxSnapshot): { text: string; dp: Dialpla
   dp.exten('_X.', ['Goto(astrapbx-out-forward,${EXTEN},1)']);
   dp.context('astrapbx-sub-confirm', 'Confirmation de prise d\'appel par le membre externe');
   dp.exten('s', [
-    'Read(OK,astrapbx/press-1-to-accept&silence/1,1,,2,5)',
+    'Read(OK,followme/options&silence/1,1,,2,5)',
     'ExecIf($["${OK}" != "1"]?Set(GOSUB_RESULT=CONTINUE))',
     'Return()',
   ]);
@@ -346,11 +354,11 @@ function generateFeatureCodes(snap: PbxSnapshot, dp: Dialplan) {
 function generateInboundRoute(snap: PbxSnapshot, dp: Dialplan, r: SnapInboundRoute) {
   const ctx = `astrapbx-inroute-${r.id}`;
   dp.context(ctx, `Route entrante « ${esc(r.name)} »`);
-  const apps: string[] = [`NoOp(Route entrante ${esc(r.name)})`, `Set(CDR(userfield)=\${CDR(userfield)};route:${r.id})`];
+  const apps: string[] = [`NoOp(Route entrante ${esc(r.name)})`, `Set(CDR(userfield)=\${CDR(userfield)}\\;route:${r.id})`];
   if (r.whitelist.length) {
     for (const n of r.whitelist) apps.push(`GotoIf($["\${CALLERID(num)}" = "${esc(n)}"]?allowed)`);
   }
-  if (r.rejectAnonymous) apps.push('GotoIf($["${CALLERID(num)}" = "" | "${CALLERID(num)}" = "anonymous" | "${CALLERPRES()}" != "allowed_not_screened" & "${CALLERPRES()}" != "allowed"]?reject)');
+  if (r.rejectAnonymous) apps.push('GotoIf($["${CALLERID(num)}" = "" | "${CALLERID(num)}" = "anonymous" | "${CALLERID(pres):0:6}" = "prohib"]?reject)');
   for (const n of r.blacklist) apps.push(`GotoIf($["\${CALLERID(num)}" = "${esc(n)}"]?reject)`);
   if (r.callerPattern) apps.push(`GotoIf($[\${REGEX("^${esc(r.callerPattern).replace(/X/g, '[0-9]')}" \${CALLERID(num)})} = 0]?nomatch)`);
   apps.push('n(allowed),NoOp()');
@@ -402,12 +410,12 @@ function generateIvr(snap: PbxSnapshot, dp: Dialplan, m: SnapIvr) {
   dp.exten('s', [
     'Answer()',
     'Set(TRIES=0)',
-    `Set(CDR(userfield)=\${CDR(userfield)};ivr:${m.id})`,
+    `Set(CDR(userfield)=\${CDR(userfield)}\\;ivr:${m.id})`,
     `n(loop),Background(${sound ? soundPath(sound.file) : 'silence/1'})`,
     `WaitExten(${m.timeoutSec})`,
   ]);
   for (const o of m.options.filter((x) => /^[0-9*#]$/.test(x.key))) {
-    dp.exten(o.key, [`Set(CDR(userfield)=\${CDR(userfield)};ivr:${m.id}:${o.key})`, destinationApp(snap, o.destination, dp, m.parentId)]);
+    dp.exten(o.key, [`Set(CDR(userfield)=\${CDR(userfield)}\\;ivr:${m.id}:${o.key})`, destinationApp(snap, o.destination, dp, m.parentId)]);
   }
   const timeout = m.options.find((o) => o.key === 'timeout');
   const invalid = m.options.find((o) => o.key === 'invalid');
@@ -424,9 +432,10 @@ function generateQueue(snap: PbxSnapshot, dp: Dialplan, q: SnapQueue) {
   const moh = mohName(snap, q.mohClassId);
   dp.exten('s', [
     'Answer()',
-    `Set(CDR(userfield)=\${CDR(userfield)};queue:${q.id})`,
+    `Set(CDR(userfield)=\${CDR(userfield)}\\;queue:${q.id})`,
     ...(moh ? [`Set(CHANNEL(musicclass)=${moh})`] : []),
-    `Queue(${queueName(q)},tTkKxX,,,${q.maxWaitSec || ''})`,
+    `Set(__ASTRAPBX_QUEUE=${esc(q.name)})`,
+    `Queue(${queueName(q)},tTkKxXb(astrapbx-sub-headers^s^1),,,${q.maxWaitSec || ''})`,
     `NoOp(Sortie de file : \${QUEUESTATUS})`,
     destinationApp(snap, q.overflow, dp),
     'Hangup()',
@@ -442,7 +451,7 @@ function generateRingGroup(snap: PbxSnapshot, dp: Dialplan, g: SnapRingGroup) {
   }).filter(Boolean) as string[];
   const rbt = g.rbtSoundId ? `m(${rbtClass(g.rbtSoundId)})` : '';
   const opts = `tTkK${rbt}`;
-  const apps: string[] = [`Set(CDR(userfield)=\${CDR(userfield)};rg:${g.id})`];
+  const apps: string[] = [`Set(CDR(userfield)=\${CDR(userfield)}\\;rg:${g.id})`];
   if (legs.length === 0) apps.push('NoOp(Groupe vide)');
   else if (g.mode === 'simultaneous') apps.push(`Dial(${legs.join('&')},${g.totalRingSec},${opts})`);
   else if (g.mode === 'cascade') {
@@ -511,7 +520,7 @@ function generateOutbound(snap: PbxSnapshot, dp: Dialplan) {
     'ExecIf($["${ASTRAPBX_CLI}" != ""]?Set(CALLERID(num)=${ASTRAPBX_CLI}))',
     'ExecIf($["${ASTRAPBX_CLIR}" = "1" & "${ARG4}" != "1"]?Set(CALLERID(pres)=prohib))',
     'ExecIf($["${DB(ASTRAPBX/ext/${ASTRAPBX_EXT}/rec)}" = "always"]?MixMonitor(${UNIQUEID}.wav,b))',
-    'Set(CDR(userfield)=${CDR(userfield)};outroute:${ARG3})',
+    'Set(CDR(userfield)=${CDR(userfield)}\\;outroute:${ARG3})',
     'While($["${TRUNKS}" != ""])',
     'Set(T=${SHIFT(TRUNKS,&)})',
     'Gosub(astrapbx-trunk-info,${T},1)',

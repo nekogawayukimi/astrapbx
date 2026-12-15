@@ -10,7 +10,7 @@ export function generateQueues(snap: PbxSnapshot): string {
       `wrapuptime = ${q.wrapupSec}`, `servicelevel = ${q.serviceLevelSec}`, `maxlen = 0`, `joinempty = yes`, `leavewhenempty = no`,
       `ringinuse = no`, `announce-frequency = ${q.announcePosition || q.announceHoldtime ? 60 : 0}`,
       `announce-position = ${q.announcePosition ? 'yes' : 'no'}`, `announce-holdtime = ${q.announceHoldtime ? 'once' : 'no'}`,
-      `musicclass = ${mohName(snap, q.mohClassId) ?? 'default'}`, 'setinterfacevar = yes', 'setqueueentryvar = yes', 'eventwhencalled = yes');
+      `musicclass = ${mohName(snap, q.mohClassId) ?? 'default'}`, 'setinterfacevar = yes', 'setqueueentryvar = yes');
     for (const m of q.members.filter((x) => !x.dynamic)) {
       const e = snap.extensions.find((x) => x.id === m.extensionId);
       if (e) out.push(`member => PJSIP/${e.number},${m.penalty},${esc(e.name)},PJSIP/${e.number}`);
