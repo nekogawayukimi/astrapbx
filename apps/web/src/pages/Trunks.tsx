@@ -71,7 +71,7 @@ export default function Trunks() {
                 <div className="mt-4 flex flex-wrap gap-2">
                   <Button size="sm" loading={test.isPending && test.variables?.id === t.id} onClick={() => test.mutate(t, { onSuccess: (r) => setTestRes({ ...testRes, [t.id]: `${r.ok ? 'Joignable' : 'Échec'}${r.rttMs != null ? ` en ${r.rttMs} ms` : ''} · ${r.detail}` }) })}>Tester la connexion</Button>
                   {can('trunks', 'update') && <Button size="sm" variant="ghost" onClick={() => setEdit({ id: t.id, initial: { ...t } })}>Modifier</Button>}
-                  {can('trunks', 'delete') && <Button size="sm" variant="ghost" className="text-red-600" onClick={() => confirm(`Supprimer le trunk ${t.name} ?`) && del.mutate(t.id)}>Supprimer</Button>}
+                  {can('trunks', 'delete') && <Button size="sm" variant="ghostDanger" onClick={() => confirm(`Supprimer le trunk ${t.name} ?`) && del.mutate(t.id)}>Supprimer</Button>}
                 </div>
               </Card>
             );

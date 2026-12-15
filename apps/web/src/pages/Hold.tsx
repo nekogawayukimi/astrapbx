@@ -38,7 +38,7 @@ function Sounds() {
               <Td className="text-[14px]">{s.usage.join(', ') || <span className="text-slate-500">Inutilisé</span>}</Td>
               <Td>{fmtDate(s.createdAt)}</Td>
               <Td className="whitespace-nowrap text-right">{play === s.id ? <audio controls autoPlay src={`/api/v1/sounds/${s.id}/audio`} className="inline h-9" /> : <Button size="sm" onClick={() => setPlay(s.id)}>Écouter</Button>}
-                {can('sounds', 'delete') && <Button size="sm" variant="ghost" className="text-red-600" disabled={s.usage.length > 0} title={s.usage.length ? 'Utilisé : retirez-le d’abord' : undefined} onClick={() => confirm(`Supprimer ${s.name} ?`) && del.mutate(s.id)}>Supprimer</Button>}</Td>
+                {can('sounds', 'delete') && <Button size="sm" variant="ghostDanger" disabled={s.usage.length > 0} title={s.usage.length ? 'Utilisé : retirez-le d’abord' : undefined} onClick={() => confirm(`Supprimer ${s.name} ?`) && del.mutate(s.id)}>Supprimer</Button>}</Td>
             </tr>
           ))}
         </Table>

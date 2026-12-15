@@ -43,7 +43,7 @@ function Messages({ mailbox }: { mailbox: string }) {
               <Td><b>{m.fromName || fmtPhone(m.from)}</b> <span className="font-mono text-slate-500">{fmtPhone(m.from)}</span>{m.transcription && <div className="text-[14px] italic text-slate-500">« {m.transcription} »</div>}</Td>
               <Td>{fmtDate(m.receivedAt)}</Td><Td mono>{fmtDuration(m.durationSec)}</Td>
               <Td className="text-right">{playing === m.id ? <audio controls autoPlay src={`/api/v1/voicemail/${mailbox}/messages/${encodeURIComponent(m.id)}/audio`} className="inline h-9" /> : <Button size="sm" onClick={() => setPlaying(m.id)}>Écouter</Button>}
-                {can('voicemail', 'delete') && <Button size="sm" variant="ghost" className="text-red-600" onClick={() => confirm('Supprimer ce message ?') && del.mutate(m.id)}>Supprimer</Button>}</Td>
+                {can('voicemail', 'delete') && <Button size="sm" variant="ghostDanger" onClick={() => confirm('Supprimer ce message ?') && del.mutate(m.id)}>Supprimer</Button>}</Td>
             </tr>
           ))}
         </Table>

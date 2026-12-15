@@ -68,7 +68,7 @@ export default function ExtensionDetail() {
         subtitle={<span className="flex items-center gap-2"><Dot tone={statusTone(e.live.status)} />{statusLabel(e.live.status)}{e.department && <> · {e.department.name}</>}</span>}
         actions={<>
           {editable && <Button onClick={() => reveal.mutate(false)}>Identifiants SIP</Button>}
-          {can('extensions', 'delete') && <Button variant="ghost" className="text-red-600" onClick={() => confirm(`Supprimer l'extension ${e.number} et ses appareils ?`) && del.mutate()}>Supprimer</Button>}
+          {can('extensions', 'delete') && <Button variant="ghostDanger" onClick={() => confirm(`Supprimer l'extension ${e.number} et ses appareils ?`) && del.mutate()}>Supprimer</Button>}
         </>} />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1fr_340px]">
         <div>
@@ -160,7 +160,7 @@ function DevicesTab({ ext }: { ext: Detail }) {
             <Td><span className="flex items-center gap-2"><Dot tone={statusTone(d.live.status)} />{statusLabel(d.live.status)}</span>{d.type === 'mobile' && <div className="text-[13px] text-slate-500">{d.pushReady ? 'Push prêt' : 'Push non configuré'}</div>}</Td>
             <Td>{d.appVersion ?? '—'}</Td>
             <Td>{relTime(d.lastSeenAt)}</Td>
-            <Td className="text-right">{can('devices', 'delete') && <Button size="sm" variant="ghost" className="text-red-600" onClick={() => confirm(`Révoquer ${d.endpoint} ? L'appareil est déconnecté tout de suite.`) && revoke.mutate(d.id)}>Révoquer</Button>}</Td>
+            <Td className="text-right">{can('devices', 'delete') && <Button size="sm" variant="ghostDanger" onClick={() => confirm(`Révoquer ${d.endpoint} ? L'appareil est déconnecté tout de suite.`) && revoke.mutate(d.id)}>Révoquer</Button>}</Td>
           </tr>
         ))}
       </Table>

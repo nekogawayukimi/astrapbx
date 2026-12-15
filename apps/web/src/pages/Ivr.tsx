@@ -63,7 +63,7 @@ export default function Ivr() {
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[280px_1fr_320px]">
           <Card title="Arborescence" padded={false}><ul className="p-2">{roots.map((m) => <Tree key={m.id} m={m} depth={0} />)}</ul></Card>
           {draft && <div className="space-y-4">
-            <Card title={draft.name} actions={<>{can('ivr', 'create') && <Button size="sm" onClick={() => create.mutate(draft.id)}>Ajouter un sous-menu</Button>}{can('ivr', 'delete') && <Button size="sm" variant="ghost" className="text-red-600" onClick={() => confirm(`Supprimer le menu ${draft.name} ?`) && del.mutate(draft.id)}>Supprimer</Button>}</>}>
+            <Card title={draft.name} actions={<>{can('ivr', 'create') && <Button size="sm" onClick={() => create.mutate(draft.id)}>Ajouter un sous-menu</Button>}{can('ivr', 'delete') && <Button size="sm" variant="ghostDanger" onClick={() => confirm(`Supprimer le menu ${draft.name} ?`) && del.mutate(draft.id)}>Supprimer</Button>}</>}>
               <FormFields fields={menuFields} value={draft as unknown as Record<string, unknown>} onChange={(v) => setDraft(v as unknown as Menu)} />
               <div className="mt-4">
                 <label className="text-[14px] font-medium" htmlFor="ivr-tts">Texte de l'annonce (synthèse vocale)</label>

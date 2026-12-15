@@ -140,7 +140,7 @@ export function CrudSection<T extends { id: number }>({ title, subtitle, url, qu
           <Td className="whitespace-nowrap text-right">
             {extraActions?.(x)}
             {can(module, 'update') && <Button size="sm" variant="ghost" onClick={() => setEdit({ id: x.id, initial: (toForm ?? ((y) => y as unknown as Record<string, unknown>))(x) })}>Modifier</Button>}
-            {can(module, 'delete') && <Button size="sm" variant="ghost" className="text-red-600" onClick={() => { if (confirm(`Supprimer « ${(x as unknown as { name?: string; number?: string }).name ?? (x as unknown as { number?: string }).number ?? x.id} » ?`)) del.mutate(x.id); }}>Supprimer</Button>}
+            {can(module, 'delete') && <Button size="sm" variant="ghostDanger" onClick={() => { if (confirm(`Supprimer « ${(x as unknown as { name?: string; number?: string }).name ?? (x as unknown as { number?: string }).number ?? x.id} » ?`)) del.mutate(x.id); }}>Supprimer</Button>}
           </Td>
         </tr>
       ))}

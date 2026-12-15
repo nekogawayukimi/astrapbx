@@ -128,7 +128,7 @@ function UsersTab() {
             <Td>{u.role.name}</Td><Td mono>{u.extension ?? '—'}</Td>
             <Td>{u.totpEnabled ? <Badge tone="green">Activée</Badge> : <Badge tone="amber">Non</Badge>}</Td><Td>{fmtDate(u.lastLoginAt)}</Td>
             <Td className="whitespace-nowrap text-right">{can('users', 'update') && <><Button size="sm" variant="ghost" onClick={() => setEdit({ id: u.id, initial: { name: u.name, email: u.email, roleKey: u.role.key, extensionNumber: u.extension, departmentIds: u.departmentIds, active: u.active } })}>Modifier</Button>{u.totpEnabled && <Button size="sm" variant="ghost" onClick={() => confirm(`Réinitialiser la double authentification de ${u.name} ?`) && resetTotp.mutate(u.id)}>Réinit. 2FA</Button>}</>}
-              {can('users', 'delete') && u.id !== me?.id && <Button size="sm" variant="ghost" className="text-red-600" onClick={() => confirm(`Supprimer ${u.name} ?`) && del.mutate(u.id)}>Supprimer</Button>}</Td>
+              {can('users', 'delete') && u.id !== me?.id && <Button size="sm" variant="ghostDanger" onClick={() => confirm(`Supprimer ${u.name} ?`) && del.mutate(u.id)}>Supprimer</Button>}</Td>
           </tr>
         ))}
       </Table>

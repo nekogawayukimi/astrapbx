@@ -14,6 +14,12 @@ type MyQueue = { id: string; name: string; number: string; loggedIn: boolean; dy
 /** Portail « Mon poste » (self-service) : renvois, ne pas déranger, messagerie, historique, files, mobile. */
 export default function Me() {
   const { me } = useAuth();
+  if (!me?.extension) return <Empty>Votre compte n'est relié à aucune extension.</Empty>;
+  return <Portal />;
+}
+
+function Portal() {
+  const { me } = useAuth();
   const info = useApi<{ extension: string; name: string; dnd: boolean; voicemail: { new: number; old: number } | null }>(['me'], '/me');
   const fw = useApi<Forwards>(['me-forwards'], '/me/forwards');
   const vm = useApi<VmMsg[]>(['me-vm'], '/me/voicemail');
@@ -31,8 +37,7 @@ export default function Me() {
   const provision = useAction(() => api.post<NonNullable<typeof prov>>('/me/provision'), { onSuccess: setProv });
   const pw = useAction((b: typeof password) => api.post('/auth/password', b), { success: 'Mot de passe changé', onSuccess: () => setPassword({ current: '', next: '' }) });
 
-  if (!me?.extension) return <Empty>Votre compte n'est relié à aucune extension.</Empty>;
-  if (info.isLoading) return <Spinner />;
+  if (!me?.extension || info.isLoading) return <Spinner />;
   return (
     <div className="space-y-6">
       <PageHeader title={`Mon poste ${me.extension.number}`} subtitle={me.extension.name} actions={<Button variant="primary" onClick={() => provision.mutate(undefined)}>Configurer AsterPhone sur mon mobile</Button>} />
@@ -50,7 +55,7 @@ export default function Me() {
             <Td>{m.folder === 'INBOX' ? <Badge tone="blue">Nouveau</Badge> : <Badge>Écouté</Badge>}</Td>
             <Td><b>{m.fromName || fmtPhone(m.from)}</b> <span className="font-mono text-slate-500">{fmtPhone(m.from)}</span>{m.transcription && <div className="text-[14px] italic text-slate-500">« {m.transcription} »</div>}</Td>
             <Td>{fmtDate(m.receivedAt)}</Td><Td mono>{fmtDuration(m.durationSec)}</Td>
-            <Td className="whitespace-nowrap text-right">{playing === m.id ? <audio controls autoPlay src={`/api/v1/me/voicemail/${encodeURIComponent(m.id)}/audio`} className="inline h-9" /> : <Button size="sm" onClick={() => setPlaying(m.id)}>Écouter</Button>}<Button size="sm" variant="ghost" className="text-red-600" onClick={() => delVm.mutate(m.id)}>Supprimer</Button></Td>
+            <Td className="whitespace-nowrap text-right">{playing === m.id ? <audio controls autoPlay src={`/api/v1/me/voicemail/${encodeURIComponent(m.id)}/audio`} className="inline h-9" /> : <Button size="sm" onClick={() => setPlaying(m.id)}>Écouter</Button>}<Button size="sm" variant="ghostDanger" onClick={() => delVm.mutate(m.id)}>Supprimer</Button></Td>
           </tr>)}
         </Table>
       </Card>
