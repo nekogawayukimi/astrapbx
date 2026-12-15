@@ -6,7 +6,7 @@ import { useAction, useApi, useExtensions, type ExtensionRow } from '../lib/hook
 import { fmtPhone } from '../lib/format';
 import { Badge, Button, Card, Dot, Field, Input, Modal, PageHeader, Select, Spinner, Table, Td, Textarea, cx, statusTone } from '../components/ui';
 
-const stateLabel = (e: ExtensionRow) => (e.dnd ? ['amber', 'Ne pas déranger'] : e.live.status === 'in_call' ? ['blue', 'En communication'] : e.live.status === 'registered' ? ['green', 'Disponible'] : ['gray', 'Hors ligne'])) as ['amber' | 'blue' | 'green' | 'gray', string];
+const stateLabel = (e: ExtensionRow) => (e.dnd ? ['amber', 'Ne pas déranger'] : e.live.status === 'in_call' ? ['blue', 'En communication'] : e.live.status === 'registered' ? ['green', 'Disponible'] : ['gray', 'Hors ligne']) as ['amber' | 'blue' | 'green' | 'gray', string];
 
 export function forwardSummary(f: ExtensionRow['forwards']) {
   const d = (x?: string) => (x === 'vm' ? 'messagerie' : fmtPhone(x));
