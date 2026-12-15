@@ -1,0 +1,19 @@
+[Unit]
+Description=AstraPBX : base PostgreSQL dédiée (127.0.0.1)
+After=network.target
+PartOf=astrapbx.target
+
+[Service]
+Type=simple
+User=@USER@
+Group=@USER@
+Environment=ASTRAPBX_DIR=@DIR@
+ExecStart=@DIR@/src/deploy/native/run.sh postgres
+ExecReload=/bin/kill -HUP $MAINPID
+KillMode=mixed
+KillSignal=SIGINT
+TimeoutSec=120
+Restart=on-failure
+
+[Install]
+WantedBy=astrapbx.target

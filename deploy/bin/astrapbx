@@ -1,36 +1,80 @@
 #!/usr/bin/env bash
-# Commande d'exploitation AstraPBX : status | logs [service] | restart [service] | backup [fichier] | restore fichier | diag | update | uninstall
+# Commande d'exploitation AstraPBX : status | logs [service] | start|stop|restart [service] | cli | backup [fichier] | restore fichier | diag | update | uninstall
 set -euo pipefail
 SELF="$(readlink -f "${BASH_SOURCE[0]}")"; SRC="$(cd "$(dirname "$SELF")/../.." && pwd)"
 DIR="${ASTRAPBX_DIR:-$(cd "$SRC/.." && pwd)}"
 [[ -f "$DIR/.env" ]] || { echo "Installation introuvable ($DIR/.env)" >&2; exit 1; }
-COMPOSE=(docker compose --env-file "$DIR/.env" -f "$DIR/src/deploy/docker-compose.yml" -p astrapbx)
+[[ -r "$DIR/.env" ]] || { echo "Relancez avec sudo." >&2; exit 1; }
+set -a; . "$DIR/.env"; set +a
+MODE="${DEPLOY_MODE:-docker}"
 cmd="${1:-status}"; shift || true
+
+# ---------- Fonctions propres à chaque mode ----------
+if [[ $MODE == native ]]; then
+  RUN="$DIR/src/deploy/native/run.sh"
+  systemd_ok() { [[ -d /run/systemd/system && -f /etc/systemd/system/astrapbx-api.service ]]; }
+  units() { local u=() s; for s in "${@:-postgres asterisk api}"; do for x in $s; do u+=("astrapbx-$x.service"); done; done; printf '%s\n' "${u[@]}"; }
+  svc() { # svc start|stop|restart [services]
+    local a="$1"; shift
+    if systemd_ok; then
+      if [[ $# -eq 0 && $a != stop ]]; then systemctl "$a" astrapbx-postgres.service astrapbx-asterisk.service astrapbx-api.service
+      elif [[ $# -eq 0 ]]; then systemctl stop astrapbx-api.service astrapbx-asterisk.service astrapbx-postgres.service
+      else mapfile -t u < <(units "$@"); systemctl "$a" "${u[@]}"; fi
+    else
+      case "$a" in restart) "$RUN" stop "$@"; "$RUN" start "$@" ;; *) "$RUN" "$a" "$@" ;; esac
+    fi
+  }
+  ast() { runuser -u "${ASTRAPBX_USER:-astrapbx}" -- "$ASTERISK_BIN" -C "$DIR/asterisk/etc/asterisk.conf" "$@"; }
+  psql_() { PGPASSWORD="$DB_PASSWORD" "$PG_BINDIR/$1" -h 127.0.0.1 -p "$PG_PORT" -U astrapbx "${@:2}"; }
+  status_() {
+    if systemd_ok; then systemctl --no-pager --lines=0 status astrapbx-postgres.service astrapbx-asterisk.service astrapbx-api.service 2>/dev/null | grep -E '^●|Active:' || true
+    else "$RUN" status; fi
+    echo; curl -fsS -m 3 "http://127.0.0.1:$API_PORT/healthz" >/dev/null 2>&1 && echo "Console : répond sur 127.0.0.1:$API_PORT" || echo "Console : pas de réponse sur 127.0.0.1:$API_PORT"
+    echo "Vhost nginx : $DIR/nginx/astrapbx.conf"
+  }
+  logs_() {
+    if systemd_ok; then mapfile -t u < <(units "$@"); journalctl -n 200 -f "${u[@]/#/-u}"
+    else local files=(); for s in "${@:-postgres asterisk api}"; do files+=("$DIR/logs/$s.log"); done; tail -n 200 -F "${files[@]}"; fi
+  }
+  dump_db() { psql_ pg_dump -d astrapbx --no-owner --format=custom; }
+  restore_db() { psql_ pg_restore -d astrapbx --clean --if-exists --no-owner; }
+  stop_for_restore() { svc stop api asterisk; }
+  start_after_restore() { svc start asterisk api; }
+else
+  COMPOSE=(docker compose --env-file "$DIR/.env" -f "$DIR/src/deploy/docker-compose.yml" -p astrapbx)
+  svc() { local a="$1"; shift; case "$a" in start) "${COMPOSE[@]}" up -d "$@" ;; *) "${COMPOSE[@]}" "$a" "$@" ;; esac; }
+  ast() { if [[ -t 0 ]]; then docker exec -it astrapbx-asterisk asterisk "$@"; else docker exec astrapbx-asterisk asterisk "$@"; fi; }
+  status_() { "${COMPOSE[@]}" ps; }
+  logs_() { "${COMPOSE[@]}" logs --tail=200 -f "$@"; }
+  dump_db() { docker exec astrapbx-postgres pg_dump -U astrapbx -d astrapbx --no-owner --format=custom; }
+  restore_db() { docker exec -i astrapbx-postgres pg_restore -U astrapbx -d astrapbx --clean --if-exists --no-owner; }
+  stop_for_restore() { "${COMPOSE[@]}" stop api asterisk; }
+  start_after_restore() { "${COMPOSE[@]}" start asterisk api; }
+fi
+
 case "$cmd" in
   status)
-    "${COMPOSE[@]}" ps
-    echo; docker exec astrapbx-asterisk asterisk -rx "core show uptime" 2>/dev/null | head -2 || true
-    docker exec astrapbx-asterisk asterisk -rx "pjsip show registrations" 2>/dev/null | tail -3 || true ;;
-  logs) "${COMPOSE[@]}" logs --tail=200 -f "$@" ;;
-  restart) "${COMPOSE[@]}" restart "$@" ;;
-  cli) docker exec -it astrapbx-asterisk asterisk -rvvv ;;
+    status_
+    echo; ast -rx "core show uptime" 2>/dev/null | head -2 || true
+    ast -rx "pjsip show registrations" 2>/dev/null | tail -3 || true ;;
+  logs) logs_ "$@" ;;
+  start|stop|restart) svc "$cmd" "$@" ;;
+  cli) ast -rvvv ;;
   backup)
     out="${1:-$DIR/backups/astrapbx-$(date +%Y%m%d-%H%M%S).tar.gz}"; work="$(mktemp -d)"
-    docker exec astrapbx-postgres pg_dump -U astrapbx -d astrapbx --no-owner --format=custom > "$work/astrapbx.dump"
-    tar -C "$DIR" -cf "$work/files.tar" asterisk/etc/astrapbx asterisk/sounds asterisk/moh asterisk/spool/voicemail asterisk/spool/monitor data/console/keys .env 2>/dev/null || true
+    dump_db > "$work/astrapbx.dump"
+    tar -C "$DIR" -cf "$work/files.tar" asterisk/etc/astrapbx asterisk/sounds asterisk/moh asterisk/spool/voicemail data/console/keys .env 2>/dev/null || true
     tar -C "$work" -czf "$out" astrapbx.dump files.tar; rm -rf "$work"; chmod 600 "$out"
     echo "Sauvegarde : $out" ;;
   restore)
     f="${1:?fichier de sauvegarde}"; work="$(mktemp -d)"; tar -C "$work" -xzf "$f"
     read -r -p "Restaurer $f ? La configuration et les données actuelles seront remplacées. (o/n) " r </dev/tty; [[ "$r" =~ ^[oOyY] ]] || exit 0
-    "${COMPOSE[@]}" stop api asterisk
-    if [[ -f "$work/astrapbx.dump" ]]; then
-      docker exec -i astrapbx-postgres pg_restore -U astrapbx -d astrapbx --clean --if-exists --no-owner < "$work/astrapbx.dump"
-    fi
-    if [[ -f "$work/files.tar" ]]; then cp "$DIR/.env" "$work/env.courant"; tar -C "$DIR" -xf "$work/files.tar" --exclude=.env; fi
-    "${COMPOSE[@]}" start asterisk api; rm -rf "$work"; echo "Restauration terminée." ;;
+    stop_for_restore
+    [[ -f "$work/astrapbx.dump" ]] && restore_db < "$work/astrapbx.dump"
+    if [[ -f "$work/files.tar" ]]; then tar -C "$DIR" -xf "$work/files.tar" --exclude=.env; [[ $MODE == native ]] && chown -R "${ASTRAPBX_USER:-astrapbx}": "$DIR/asterisk" "$DIR/data/console"; fi
+    start_after_restore; rm -rf "$work"; echo "Restauration terminée." ;;
   diag) exec "$DIR/src/deploy/install.sh" --diagnostic --dir "$DIR" ;;
-  update) echo "Mettez à jour depuis un dépôt à jour : sudo ./deploy/install.sh --dir $DIR (les données et secrets sont conservés)." ;;
+  update) echo "Mettez à jour depuis un dépôt à jour : sudo ./deploy/install.sh --dir $DIR (le mode $MODE, les données et les secrets sont conservés)." ;;
   uninstall) exec "$DIR/src/deploy/uninstall.sh" --dir "$DIR" "$@" ;;
   *) sed -n 2p "$SELF"; exit 2 ;;
 esac
